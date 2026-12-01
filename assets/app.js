@@ -496,7 +496,7 @@ function compassSvg(byOri) {
     ${side('S', 'M335.5,596.2 L200.8,560.5', [240, 612])}
     ${side('W', 'M200.8,560.5 L291.5,299.2 L214.5,200.2 L299.8,112.2', [110, 330])}
   </svg>
-  <p class="muted small" style="text-align:center;margin-top:4px">A ház alaprajza a műholdkép alapján, észak felfelé.</p>`;
+  <p class="muted small" style="text-align:center;margin-top:4px">A ház alaprajza felülnézetből, észak felfelé.</p>`;
 }
 
 function heatCell(list, extraCls = '') {
