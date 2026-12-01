@@ -691,8 +691,8 @@ function viewOrientation(o) {
     </div>
     <div class="grid-2">
       <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div>${basis(inO)}</div>${divergingBars(floorItems)}</div>
-      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet</h2><p>Helyiségenként, hogyan érzik a ${o.name.toLowerCase()} lakások lakói</p></div>${basis(inO)}</div>
-        ${feelRows([...Array.from({ length: MAX_ROOMS }, (_, i) => ({ label: roomName(i + 1), rooms: inO.flatMap(a => a.rooms.filter(r => r.position === i + 1)) })), { label: '<b>Összes</b>', rooms: inO.flatMap(a => a.rooms) }])}</div>
+      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet</h2><p>Nappali és szobák: milyennek érzik a ${o.name.toLowerCase()} lakások lakói</p></div>${basis(inO)}</div>
+        ${feelRows([{ label: 'Nappali', rooms: inO.flatMap(a => a.rooms.filter(r => r.position === 1)) }, { label: 'Szobák összesen', rooms: inO.flatMap(a => a.rooms.filter(r => r.position > 1)) }, { label: '<b>Összes</b>', rooms: inO.flatMap(a => a.rooms) }])}</div>
     </div>
     <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div>${basis(inO)}</div>
       <div class="apt-list">${sorted.map(a => aptItem(a)).join('')}</div></div>
