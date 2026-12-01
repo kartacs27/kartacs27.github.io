@@ -856,6 +856,7 @@ function accountCard() {
 let draft = null;
 // Hőmérsékletek fél fokos lépésekben
 const half = v => Math.round(v * 2) / 2;
+const setNum = r => (r.set_temp === '' || r.set_temp == null ? NaN : Number(r.set_temp));
 const stepHalf = (v, d) => d > 0 ? Math.floor(v * 2 + 1e-6) / 2 + d : Math.ceil(v * 2 - 1e-6) / 2 + d;
 function makeDraft() {
   const a = myApt();
@@ -867,7 +868,7 @@ function makeDraft() {
       existing: true,
     };
   }
-  return { first_name: state.myName || '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: 21, actual_temp: '', feeling: null }], existing: false };
+  return { first_name: state.myName || '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: '', actual_temp: '', feeling: null }], existing: false };
 }
 
 function viewEdit() {
@@ -880,22 +881,22 @@ function viewEdit() {
     <div class="card stack">
       <h2>A lakás</h2>
       <div class="form-row-2">
-        <div class="field"><label for="f-name">Keresztnév</label><input class="input" id="f-name" autocomplete="given-name" maxlength="40" value="${esc(draft.first_name)}" required placeholder="pl. Anna"></div>
+        <div class="field"><label for="f-name">Keresztnév <span class="req">*</span></label><input class="input" id="f-name" autocomplete="given-name" maxlength="40" value="${esc(draft.first_name)}" required placeholder="pl. Anna"></div>
         <div class="field"><span class="label">Emelet és ajtó</span><div class="input readonly">${esc(aptDescr(state.me) || '–')}</div><span class="hint">A lakásszámból számolva.</span></div>
       </div>
-      <div class="field"><span class="label">Fekvés – merre néznek az ablakaid?</span>
+      <div class="field"><span class="label">Fekvés – merre néznek az ablakaid? <span class="req">*</span></span>
         <div class="ori-picker" role="radiogroup">${ORI_ORDER.map(k => `<div class="ori-opt" style="--c:var(--ori-${k})">
           <input type="radio" name="ori" id="ori-${k}" value="${k}" ${draft.orientation === k ? 'checked' : ''}>
           <label for="ori-${k}"><span class="ori-arrow"><svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(${ORI[k].arrow}deg)"><path d="M12 3l6 9h-4v9h-4v-9H6z" fill="currentColor"/></svg></span>
           <b>${ORI[k].name}</b><span>${ORI[k].street}</span></label></div>`).join('')}</div></div>
-      <div class="field"><span class="label">Hány szobás a lakás? (= termosztátok száma)</span>
+      <div class="field"><span class="label">Hány szobás a lakás? (= termosztátok száma) <span class="req">*</span></span>
         <span class="hint">1 szobás: csak nappali · 2 szobás: nappali + 1 szoba · 3 szobás: nappali + 2 szoba · 4 szobás: nappali + 3 szoba</span>
         <div class="seg" id="room-count">${[1, 2, 3, 4].map(n => `<button type="button" data-n="${n}" aria-pressed="${draft.rooms.length === n}">${n}</button>`).join('')}</div></div>
     </div>
     <div class="card stack"><div class="card-head" style="margin:0"><div><h2>Szobák és termosztátok</h2><p>Beállított: a termosztáton. Tényleges: hőmérővel a szoba közepén, kb. 1 m magasan.</p></div></div>
       <div class="rooms-grid" id="rooms"></div></div>
     <div class="card stack">
-      <div class="field"><label for="f-time">Mérés időpontja</label><input class="input" id="f-time" type="datetime-local" value="${draft.measured_at}" required></div>
+      <div class="field"><label for="f-time">Mérés időpontja <span class="req">*</span></label><input class="input" id="f-time" type="datetime-local" value="${draft.measured_at}" required></div>
       <details class="small muted"><summary style="cursor:pointer;font-weight:700">Mérési útmutató</summary>
         <ul style="margin:8px 0 0;padding-left:18px">
           <li>A termosztát legalább 2 napja ugyanarra az értékre legyen beállítva.</li>
@@ -910,20 +911,20 @@ function viewEdit() {
 }
 
 function roomCardHtml(r, i) {
-  const set = Number(r.set_temp), act = parseNum(r.actual_temp);
-  const d = Number.isFinite(act) ? round1(act - set) : null;
+  const set = setNum(r), act = parseNum(r.actual_temp);
+  const d = Number.isFinite(act) && Number.isFinite(set) ? round1(act - set) : null;
   return `<div class="room-card" data-i="${i}">
     <div class="rc-head"><span class="rc-num">${i === 0 ? '🛋️' : i}</span><h3 class="rc-title">${roomName(i + 1)}</h3></div>
     <div class="temps">
-      <div class="field"><span class="label">Beállított °C</span>
+      <div class="field"><span class="label">Beállított °C <span class="req">*</span></span>
         <div class="stepper"><button type="button" data-step="-0.5" aria-label="csökkentés">−</button>
-        <input data-k="set_temp" inputmode="decimal" value="${nf1.format(set)}" aria-label="${roomName(i + 1)} beállított hőmérséklet"><button type="button" data-step="0.5" aria-label="növelés">+</button></div></div>
-      <div class="field"><span class="label">Tényleges °C</span>
+        <input data-k="set_temp" inputmode="decimal" value="${Number.isFinite(set) ? nf1.format(set) : ''}" placeholder="21,0" aria-label="${roomName(i + 1)} beállított hőmérséklet"><button type="button" data-step="0.5" aria-label="növelés">+</button></div></div>
+      <div class="field"><span class="label">Tényleges °C <span class="req">*</span></span>
         <div class="stepper"><button type="button" data-astep="-0.5" aria-label="csökkentés">−</button>
         <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="19,5" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.5" aria-label="növelés">+</button></div></div>
     </div>
-    <div class="rc-delta lvl-${deltaLevel(d)}" data-delta><span>${d == null ? 'Add meg a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b></div>
-    <div class="field"><span class="label">Hőérzet – milyennek érzed ezt a szobát?</span>
+    <div class="rc-delta lvl-${deltaLevel(d)}" data-delta><span>${d == null ? 'Add meg a beállított és a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b></div>
+    <div class="field"><span class="label">Hőérzet – milyennek érzed ezt a szobát? <span class="req">*</span></span>
       <div class="feel-pick" role="radiogroup" aria-label="${roomName(i + 1)} hőérzet">${FEEL_ORDER.map(f => `<button type="button" role="radio" class="feel-${FEEL[f].cls}" data-feel="${f}" aria-checked="${r.feeling === f}">${FEEL[f].emoji}<span>${FEEL[f].label}</span></button>`).join('')}</div></div>
   </div>`;
 }
@@ -935,15 +936,15 @@ function mountEdit(root) {
   const renderRooms = () => { roomsEl.innerHTML = draft.rooms.map(roomCardHtml).join(''); updateSummary(); };
   const updateDelta = i => {
     const r = draft.rooms[i], card = $(`.room-card[data-i="${i}"]`, roomsEl);
-    const act = parseNum(r.actual_temp), set = Number(r.set_temp);
-    const d = Number.isFinite(act) ? round1(act - set) : null;
+    const act = parseNum(r.actual_temp), set = setNum(r);
+    const d = Number.isFinite(act) && Number.isFinite(set) ? round1(act - set) : null;
     const box = $('[data-delta]', card);
     box.className = `rc-delta lvl-${deltaLevel(d)}`;
-    box.innerHTML = `<span>${d == null ? 'Add meg a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b>`;
+    box.innerHTML = `<span>${d == null ? 'Add meg a beállított és a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b>`;
     updateSummary();
   };
   const updateSummary = () => {
-    const ds = draft.rooms.map(r => parseNum(r.actual_temp) - Number(r.set_temp)).filter(Number.isFinite);
+    const ds = draft.rooms.map(r => parseNum(r.actual_temp) - setNum(r)).filter(Number.isFinite);
     const a = avg(ds);
     $('#save-sum').innerHTML = ds.length ? `Lakás átlaga: <b class="text-lvl lvl-${deltaLevel(a)}">${fmtD(a)} °C</b> · ${ds.length}/${draft.rooms.length} szoba kész` : `${draft.rooms.length} szoba`;
   };
@@ -951,7 +952,7 @@ function mountEdit(root) {
   $('#room-count', form).addEventListener('click', e => {
     const b = e.target.closest('button[data-n]'); if (!b) return;
     const n = Number(b.dataset.n);
-    while (draft.rooms.length < n) draft.rooms.push({ set_temp: draft.rooms.at(-1)?.set_temp ?? 21, actual_temp: '', feeling: null });
+    while (draft.rooms.length < n) draft.rooms.push({ set_temp: '', actual_temp: '', feeling: null });
     draft.rooms.length = n;
     $$('#room-count button', form).forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.n) === n)));
     renderRooms();
@@ -967,13 +968,13 @@ function mountEdit(root) {
     }
     const step = e.target.closest('[data-step]');
     if (step) {
-      r.set_temp = clamp(stepHalf(Number(r.set_temp), Number(step.dataset.step)), 10, 30);
+      r.set_temp = Number.isFinite(setNum(r)) ? clamp(stepHalf(setNum(r), Number(step.dataset.step)), 10, 30) : 21;
       $('[data-k="set_temp"]', card).value = nf1.format(r.set_temp); updateDelta(i); return;
     }
     const astep = e.target.closest('[data-astep]');
     if (astep) {
       const cur = parseNum(r.actual_temp);
-      const base = Number.isFinite(cur) ? cur : Number(r.set_temp);
+      const base = Number.isFinite(cur) ? cur : (Number.isFinite(setNum(r)) ? setNum(r) : 21);
       r.actual_temp = nf1.format(clamp(stepHalf(base, Number(astep.dataset.astep)), 5, 35));
       $('[data-k="actual_temp"]', card).value = r.actual_temp; updateDelta(i);
     }
@@ -982,13 +983,13 @@ function mountEdit(root) {
     const card = e.target.closest('.room-card'); if (!card) return;
     const i = Number(card.dataset.i), k = e.target.dataset.k;
     if (k === 'actual_temp') { draft.rooms[i].actual_temp = e.target.value; updateDelta(i); }
-    if (k === 'set_temp') { const v = parseNum(e.target.value); if (Number.isFinite(v)) { draft.rooms[i].set_temp = half(v); updateDelta(i); } }
+    if (k === 'set_temp') { const v = parseNum(e.target.value); draft.rooms[i].set_temp = Number.isFinite(v) ? half(v) : ''; updateDelta(i); }
   });
   // beírt érték: kerekítés fél fokra, amikor elhagyja a mezőt
   roomsEl.addEventListener('change', e => {
     const k = e.target.dataset.k; if (!k) return;
     const i = Number(e.target.closest('.room-card').dataset.i);
-    if (k === 'set_temp') e.target.value = nf1.format(draft.rooms[i].set_temp);
+    if (k === 'set_temp') e.target.value = Number.isFinite(setNum(draft.rooms[i])) ? nf1.format(setNum(draft.rooms[i])) : '';
     if (k === 'actual_temp') {
       const v = parseNum(e.target.value);
       if (Number.isFinite(v)) { draft.rooms[i].actual_temp = e.target.value = nf1.format(half(v)); updateDelta(i); }
@@ -1005,8 +1006,8 @@ function mountEdit(root) {
     if (!first_name) problems.push('Add meg a keresztneved.');
     if (!orientation) problems.push('Válaszd ki a lakás fekvését.');
     const rooms = draft.rooms.map((r, i) => {
-      const set = Number(r.set_temp), act = parseNum(r.actual_temp);
-      if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${roomName(i + 1)}: a beállított érték 10 és 30 °C között legyen.`);
+      const set = setNum(r), act = parseNum(r.actual_temp);
+      if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${roomName(i + 1)}: add meg a termosztáton beállított értéket (10–30 °C).`);
       if (!Number.isFinite(act) || act < 5 || act > 35) problems.push(`${roomName(i + 1)}: add meg a mért értéket (5–35 °C).`);
       if (r.feeling == null) problems.push(`${roomName(i + 1)}: válaszd ki a hőérzetet (hidegebb / pont jó / melegebb).`);
       return { label: roomName(i + 1), set_temp: half(set), actual_temp: half(act), feeling: r.feeling };

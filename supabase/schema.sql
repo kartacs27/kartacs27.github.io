@@ -230,6 +230,11 @@ begin
     raise exception 'A lakásszám csak számjegyekből állhat (pl. 504).';
   end if;
 
+  if coalesce(trim(p ->> 'first_name'), '') = '' or coalesce(p ->> 'orientation', '') = ''
+     or coalesce(p ->> 'measured_at', '') = '' then
+    raise exception 'A keresztnév, a fekvés és a mérés időpontja kötelező.';
+  end if;
+
   if jsonb_typeof(p -> 'rooms') is distinct from 'array'
      or jsonb_array_length(p -> 'rooms') not between 1 and 4 then
     raise exception 'A szobák száma 1 és 4 között legyen.';
@@ -250,6 +255,10 @@ begin
 
   for r in select value from jsonb_array_elements(p -> 'rooms') loop
     i := i + 1;
+    if nullif(r ->> 'set_temp', '') is null or nullif(r ->> 'actual_temp', '') is null
+       or nullif(r ->> 'feeling', '') is null then
+      raise exception 'Minden szobánál kötelező a beállított és a mért hőmérséklet, valamint a hőérzet.';
+    end if;
     insert into public.rooms (apartment_id, position, label, set_temp, actual_temp, feeling)
     values (v_id, i, case when i = 1 then 'Nappali' else (i - 1) || '. szoba' end,
             (r ->> 'set_temp')::numeric, (r ->> 'actual_temp')::numeric,
