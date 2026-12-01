@@ -142,9 +142,13 @@ async function supabaseBackend() {
       const { data } = await sb.auth.getSession();
       return data.session ? normalizeAptNo(data.session.user.user_metadata?.apartment_no) : null;
     },
-    async signUp(no, pw) {
+    async myName() {
+      const { data } = await sb.auth.getSession();
+      return data.session ? (data.session.user.user_metadata?.first_name || '') : '';
+    },
+    async signUp(no, pw, firstName) {
       return wrap(async () => {
-        const data = must(await sb.auth.signUp({ email: aptEmail(no), password: pw, options: { data: { apartment_no: normalizeAptNo(no) } } }));
+        const data = must(await sb.auth.signUp({ email: aptEmail(no), password: pw, options: { data: { apartment_no: normalizeAptNo(no), first_name: firstName } } }));
         if (!data.session) {
           // Supabase ismert lakásszámnál is "sikert" adhat, munkamenet nélkül
           if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0)
@@ -228,10 +232,11 @@ function demoBackend() {
   return {
     async load() { await delay(); return structuredClone(db.apts); },
     async currentApt() { return db.session; },
-    async signUp(no, pw) {
+    async myName() { return (db.session && db.users[db.session]?.first_name) || ''; },
+    async signUp(no, pw, firstName) {
       await delay(); no = normalizeAptNo(no);
       if (db.users[no] || db.apts.some(a => a.apartment_no === no)) throw new Error('Ez a lakás már regisztrált. Ha a tiéd, használd az „Elfelejtett jelszó” funkciót.');
-      const c = code(); db.users[no] = { pw, code: c }; db.session = no; write(); return c;
+      const c = code(); db.users[no] = { pw, code: c, first_name: firstName }; db.session = no; write(); return c;
     },
     async signIn(no, pw) {
       await delay(); no = normalizeAptNo(no);
@@ -774,7 +779,7 @@ function makeDraft() {
       existing: true,
     };
   }
-  return { first_name: '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: 21, actual_temp: '' }], existing: false };
+  return { first_name: state.myName || '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: 21, actual_temp: '' }], existing: false };
 }
 
 function viewEdit() {
@@ -941,9 +946,11 @@ function viewRegister() {
       <div><h1>Regisztráció</h1><p class="muted">A lakásszámod lesz az azonosítód. Lakásonként egy regisztráció lehetséges.</p></div>
       <div class="field"><label for="r-apt">Lakásszám</label><input class="input" id="r-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required>
         <span class="hint" id="r-apt-hint">Emelet + ajtószám, pl. <b>504</b> = 5. emelet, 04-es ajtó.</span></div>
+      <div class="field"><label for="r-name">Keresztnév</label><input class="input" id="r-name" autocomplete="given-name" maxlength="40" placeholder="pl. Anna" required>
+        <span class="hint">Csak a fekvés szerinti lakáslistákban jelenik meg.</span></div>
       <div class="field"><label for="r-pw">Jelszó</label><input class="input" id="r-pw" type="password" autocomplete="new-password" minlength="6" required><span class="hint">Legalább 6 karakter.</span></div>
       <div class="field"><label for="r-pw2">Jelszó még egyszer</label><input class="input" id="r-pw2" type="password" autocomplete="new-password" minlength="6" required></div>
-      <label class="check"><input type="checkbox" id="r-ok"> Tudomásul veszem, hogy a lakásszámom, a keresztnevem és a mért adataim mindenki számára láthatók, aki ismeri az oldal linkjét.</label>
+      <label class="check"><input type="checkbox" id="r-ok"> Tudomásul veszem, hogy a lakásszámom és a mért adataim – a fekvés szerinti listákban a keresztnevem is – láthatók mindenki számára, aki ismeri az oldal linkjét.</label>
       <div class="error-text" id="r-err" role="alert"></div>
       <button class="btn btn-primary btn-lg btn-block" type="submit">Regisztráció</button>
       <div class="auth-links"><a href="#/belepes">Már regisztráltam – belépés</a></div>
@@ -975,7 +982,7 @@ function mountAuth(root) {
     busy(login, true, 'Belépés…');
     try {
       await state.api.signIn(no, pw);
-      state.me = no; await reload(); renderAccount();
+      state.me = no; state.myName = await state.api.myName(); await reload(); renderAccount();
       toast(`Szia, ${no}!`);
       location.hash = myApt() ? '#/sajat' : '#/szerkesztes';
     } catch (ex) { err.textContent = ex.message; busy(login, false, 'Belépés'); }
@@ -988,16 +995,17 @@ function mountAuth(root) {
   });
   if (reg) reg.addEventListener('submit', async e => {
     e.preventDefault();
-    const no = normalizeAptNo($('#r-apt').value), pw = $('#r-pw').value, pw2 = $('#r-pw2').value, err = $('#r-err');
+    const no = normalizeAptNo($('#r-apt').value), firstName = $('#r-name').value.trim(), pw = $('#r-pw').value, pw2 = $('#r-pw2').value, err = $('#r-err');
     err.textContent = '';
     if (!validAptNo(no)) { err.textContent = 'A lakásszám csak számjegyekből álljon: emelet + kétjegyű ajtószám, pl. 504.'; return; }
+    if (!firstName) { err.textContent = 'Add meg a keresztneved.'; return; }
     if (pw.length < 6) { err.textContent = 'A jelszó legalább 6 karakter legyen.'; return; }
     if (pw !== pw2) { err.textContent = 'A két jelszó nem egyezik.'; return; }
     if (!$('#r-ok').checked) { err.textContent = 'A regisztrációhoz fogadd el az adatkezelési tájékoztatót.'; return; }
     busy(reg, true, 'Regisztráció…');
     try {
-      const code = await state.api.signUp(no, pw);
-      state.me = no; renderAccount();
+      const code = await state.api.signUp(no, pw, firstName);
+      state.me = no; state.myName = firstName; renderAccount();
       showRecoveryCode(code, () => { location.hash = '#/szerkesztes'; });
     } catch (ex) { err.textContent = ex.message; busy(reg, false, 'Regisztráció'); }
   });
@@ -1014,7 +1022,7 @@ function mountAuth(root) {
     try {
       const newCode = await state.api.resetPassword(no, code, pw);
       await state.api.signIn(no, pw);
-      state.me = no; await reload(); renderAccount();
+      state.me = no; state.myName = await state.api.myName(); await reload(); renderAccount();
       toast('Az új jelszavad beállítva.');
       showRecoveryCode(newCode, () => { location.hash = '#/sajat'; });
     } catch (ex) { err.textContent = ex.message; busy(fg, false, 'Új jelszó beállítása'); }
@@ -1190,6 +1198,7 @@ async function init() {
   try {
     state.api = DEMO ? demoBackend() : await supabaseBackend();
     state.me = await state.api.currentApt();
+    state.myName = state.me ? await state.api.myName() : '';
   } catch (e) {
     state.loadError = translateError(e);
   }

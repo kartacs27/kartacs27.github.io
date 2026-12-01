@@ -38,7 +38,7 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 - **A link mindig él, a dashboardok belépés nélkül is láthatók.** Bárki, aki megnyitja a linket, rögtön
   látja az összesítőt és a fekvésenkénti dashboardokat.
 - **Szerkesztéshez kell belépni**, és mindenki csak a **saját** lakása adatait szerkesztheti.
-- **Első alkalommal (regisztráció):** lakásszám (csak számjegy, pl. 504) + jelszó (min. 6 karakter, kétszer kell begépelni).
+- **Első alkalommal (regisztráció):** lakásszám (csak számjegy, pl. 504) + **keresztnév** + jelszó (min. 6 karakter, kétszer kell begépelni).
   A lakásszám a felhasználói azonosító, egy lakásszámmal csak egyszer lehet regisztrálni.
 - **Később:** belépés lakásszám + jelszóval, bármikor, bármelyik eszközről. A böngésző bejelentkezve tartja a lakót.
 - **Foglalt lakásszám:** ha valaki olyan lakásszámmal regisztrálna, ami már létezik, hibaüzenetet kap
@@ -62,7 +62,7 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 | Mező | Típus | Kötelező | Megjegyzés |
 |---|---|---|---|
 | Lakásszám | szöveg | – | A regisztrációból jön, nem módosítható. |
-| Keresztnév | szöveg | igen | Csak keresztnév. |
+| Keresztnév | szöveg | igen | Regisztrációkor kell megadni, itt csak módosítható. **Csak a fekvés szerinti lakáslistákban jelenik meg** (és a saját lakás oldalon). |
 | Fekvés | 4 nagy, ikonos gomb: Déli / Keleti / Nyugati / Északi, utcanévvel | igen | |
 | Emelet | – | – | **A lakásszámból számolódik**, nem kell megadni: a lakásszám emelet + kétjegyű ajtószám (pl. **504** = 5. emelet, 04-es ajtó; földszint: 1–99). |
 | Szobák (termosztátok) száma | választó, 1–4 | igen | 1 szobás = nappali; 2 szobás = nappali + 1. szoba; 3 szobás = nappali + 1–2. szoba; 4 szobás = nappali + 1–3. szoba. A helyiségek neve rögzített, nem kell megadni. |
