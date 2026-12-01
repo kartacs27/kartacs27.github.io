@@ -351,8 +351,9 @@ function showRecoveryCode(code, then) {
 
 // Csak a regisztrációnál jelenik meg – javaslat, nem kötelező.
 const measureTip = () => `
-  <div class="banner info"><span class="ico">💡</span><div><strong>Tipp:</strong> ha teheted, reggel mérj, amikor még nem süt be a nap –
-  így jobban összehasonlíthatók a lakások.</div></div>`;
+  <div class="banner info"><span class="ico">💡</span><div><strong>Mielőtt mérsz:</strong>
+  <ul class="tip-list"><li>A termosztát legalább <b>2 napja ugyanarra az értékre</b> legyen beállítva.</li>
+  <li>Szuper lenne, ha mindenki a <b>reggeli órákban</b> mérne, amikor még nem süt be a nap – így jobban összehasonlíthatók a lakások.</li></ul></div></div>`;
 
 // A ház fotója (Kartács utcai oldal) – dekoratív fejléc.
 function photoHero(inner, small = false) {
@@ -875,6 +876,7 @@ function viewEdit() {
   return `<form class="stack fade-in" id="edit-form" novalidate>
     <div class="hero"><div><div class="eyebrow">${draft.existing ? 'Módosítás / újramérés' : 'Új rögzítés'}</div><h1>Lakás ${esc(state.me)}</h1>
       <p class="lead">Add meg a lakásod adatait, majd szobánként a termosztáton beállított és a hőmérővel mért értéket.</p></div></div>
+    ${measureTip()}
     <div class="card stack">
       <h2>A lakás</h2>
       <div class="form-row-2">
@@ -896,7 +898,8 @@ function viewEdit() {
       <div class="field"><label for="f-time">Mérés időpontja</label><input class="input" id="f-time" type="datetime-local" value="${draft.measured_at}" required></div>
       <details class="small muted"><summary style="cursor:pointer;font-weight:700">Mérési útmutató</summary>
         <ul style="margin:8px 0 0;padding-left:18px">
-          <li>A termosztát legalább 2 órája (éjszaka óta) ugyanarra az értékre legyen állítva.</li>
+          <li>A termosztát legalább 2 napja ugyanarra az értékre legyen beállítva.</li>
+          <li>Ha teheted, a reggeli órákban mérj, amikor még nem süt be a nap.</li>
           <li>A hőmérőt a szoba közepére, kb. 1 m magasra tedd, ablaktól, radiátortól és napfénytől távol, és várj 10 percet.</li>
           <li>A termosztát saját kijelzőjén mutatott értéket ne használd tényleges hőmérsékletként.</li></ul></details>
     </div>
