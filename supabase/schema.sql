@@ -39,7 +39,7 @@ create table if not exists public.apartments (
   apartment_no  text not null unique,
   first_name    text not null check (char_length(first_name) between 1 and 40),
   orientation   text not null check (orientation in ('S', 'E', 'W', 'N')),
-  floor         smallint check (floor between -1 and 30),
+  floor         smallint check (floor between 0 and 30),  -- a lakásszámból: 504 → 5
   measured_at   timestamptz not null,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
@@ -195,7 +195,7 @@ grant execute on function public.reset_password_with_code(text, text, text) to a
 
 -- ---------------------------------------------------------------------
 -- RPC: saját lakás adatainak mentése (létrehozás vagy felülírás)
--- p = { first_name, orientation, floor, measured_at,
+-- p = { first_name, orientation, measured_at,   (az emelet a lakásszámból jön)
 --       rooms: [{ set_temp, actual_temp }, ...] }   (1. = nappali, utána 1..3. szoba)
 -- ---------------------------------------------------------------------
 
@@ -222,6 +222,11 @@ begin
     raise exception 'A lakásszám nem egyezik a regisztrációval.';
   end if;
 
+  -- lakásszám = emelet + kétjegyű ajtószám (pl. 504 = 5. emelet, 04-es ajtó)
+  if v_no !~ '^[0-9]{1,4}$' then
+    raise exception 'A lakásszám csak számjegyekből állhat (pl. 504).';
+  end if;
+
   if jsonb_typeof(p -> 'rooms') is distinct from 'array'
      or jsonb_array_length(p -> 'rooms') not between 1 and 4 then
     raise exception 'A szobák száma 1 és 4 között legyen.';
@@ -229,7 +234,7 @@ begin
 
   insert into public.apartments (owner_id, apartment_no, first_name, orientation, floor, measured_at)
   values (v_uid, v_no, trim(p ->> 'first_name'), p ->> 'orientation',
-          nullif(p ->> 'floor', '')::smallint, (p ->> 'measured_at')::timestamptz)
+          (v_no::int / 100)::smallint, (p ->> 'measured_at')::timestamptz)
   on conflict (owner_id) do update
     set first_name  = excluded.first_name,
         orientation = excluded.orientation,

@@ -39,7 +39,7 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 - **A link mindig él, a dashboardok belépés nélkül is láthatók.** Bárki, aki megnyitja a linket, rögtön
   látja az összesítőt és a fekvésenkénti dashboardokat.
 - **Szerkesztéshez kell belépni**, és mindenki csak a **saját** lakása adatait szerkesztheti.
-- **Első alkalommal (regisztráció):** lakásszám + jelszó (min. 6 karakter, kétszer kell begépelni).
+- **Első alkalommal (regisztráció):** lakásszám (csak számjegy, pl. 504) + jelszó (min. 6 karakter, kétszer kell begépelni).
   A lakásszám a felhasználói azonosító, egy lakásszámmal csak egyszer lehet regisztrálni.
 - **Később:** belépés lakásszám + jelszóval, bármikor, bármelyik eszközről. A böngésző bejelentkezve tartja a lakót.
 - **Foglalt lakásszám:** ha valaki olyan lakásszámmal regisztrálna, ami már létezik, hibaüzenetet kap
@@ -65,7 +65,7 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 | Lakásszám | szöveg | – | A regisztrációból jön, nem módosítható. |
 | Keresztnév | szöveg | igen | Csak keresztnév. |
 | Fekvés | 4 nagy, ikonos gomb: Déli / Keleti / Nyugati / Északi, utcanévvel | igen | |
-| Emelet | szám | nem | Opcionális, de segít az elemzésben (legfelső és legalsó szint). |
+| Emelet | – | – | **A lakásszámból számolódik**, nem kell megadni: a lakásszám emelet + kétjegyű ajtószám (pl. **504** = 5. emelet, 04-es ajtó; földszint: 1–99). |
 | Szobák (termosztátok) száma | választó, 1–4 | igen | 1 szobás = nappali; 2 szobás = nappali + 1. szoba; 3 szobás = nappali + 1–2. szoba; 4 szobás = nappali + 1–3. szoba. A helyiségek neve rögzített, nem kell megadni. |
 | Szobánként: beállított hőmérséklet | °C, 0,5-ös lépték, 10–30 | igen | +/− gombokkal is állítható (mobilon kényelmes). |
 | Szobánként: tényleges hőmérséklet | °C, 0,1-es lépték, 5–35 | igen | |
@@ -92,8 +92,8 @@ Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva
    - a szobák hány százaléka hidegebb 1 °C-nál többel a beállítottnál.
 2. **Iránytű-diagram:** az épület sematikus felülnézete a négy utcanévvel. Mindegyik oldal az ottani átlagos
    Δ szerint színeződik, és ráírva az átlagos Δ és a lakásszám. Kattintásra az adott fekvés dashboardjára visz.
-3. **Hőtérkép – fekvés × szobaszám:** sorok a fekvések, oszlopok a szobaszámok (1, 2, 3, 4). A cellákban
-   az átlagos Δ és a minta mérete (n). Ebből látszik, hogy a probléma a tájolástól vagy a lakásmérettől függ-e.
+3. **Hőtérkép – fekvés × emelet:** sorok az emeletek (fentről lefelé), oszlopok a fekvések. A cellákban
+   az átlagos Δ és a lakások száma. 3-nál kevesebb lakásból számolt cella halványan jelenik meg (kevés adat).
 4. **Átlagos Δ fekvésenként:** vízszintes, 0 körül divergáló oszlopdiagram, hibasávval (min–max).
 5. **Átlagos Δ szobaszám szerint:** ugyanilyen diagram, a lakások szobaszáma szerint csoportosítva.
 6. **Beállított és tényleges szórásdiagram:** minden pont egy szoba, színe a fekvés, és egy átló jelzi, hol

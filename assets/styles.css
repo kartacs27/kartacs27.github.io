@@ -499,3 +499,6 @@ table.list-table .rc-temps { display: block; font-size: 12px; color: var(--text-
 .subhead { margin: 18px 0 8px; font-size: 14px; color: var(--text-2); }
 table.list-table tr.subtotal td { background: color-mix(in srgb, var(--text) 4%, var(--bg-elev)); font-weight: 800; border-bottom: 0; }
 table.list-table tr.total td { border-top: 10px solid var(--bg-elev); }
+.input.readonly { background: var(--bg-soft); color: var(--text-2); font-weight: 700; }
+.heat td.low { opacity: .5; }
+.heat th .ori-cell { font-size: 12px; }

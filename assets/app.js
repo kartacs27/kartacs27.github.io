@@ -74,7 +74,12 @@ const toLocalInput = d => {
 const normalizeAptNo = s => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
 const aptEmail = no =>
   'lakas-' + normalizeAptNo(no).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '@' + (CFG.emailDomain || 'lakok.futes-felmeres.hu');
-const validAptNo = no => /^[0-9A-ZÁÉÍÓÖŐÚÜŰ][0-9A-ZÁÉÍÓÖŐÚÜŰ /.\-]{0,11}$/.test(normalizeAptNo(no)) && /[0-9]/.test(no);
+// Lakásszám: emelet + kétjegyű ajtószám, pl. 504 = 5. emelet, 04-es ajtó (földszint: 1–99).
+const validAptNo = no => /^[0-9]{1,4}$/.test(normalizeAptNo(no));
+const aptFloor = no => (/^[0-9]{1,4}$/.test(no) ? Math.floor(Number(no) / 100) : null);
+const aptDoor = no => (/^[0-9]{1,4}$/.test(no) ? String(Number(no) % 100).padStart(2, '0') : null);
+const floorLabel = f => (f == null ? '–' : f === 0 ? 'Földszint' : `${f}. emelet`);
+const aptDescr = no => { const f = aptFloor(no); return f == null ? '' : `${floorLabel(f)}, ${aptDoor(no)}-s ajtó`; };
 
 const aptDelta = a => avg(a.rooms.map(r => r.delta));
 const roomBucket = a => Math.min(a.rooms.length, MAX_ROOMS);
@@ -105,7 +110,8 @@ function normalizeApt(a) {
       delta: r.delta != null ? Number(r.delta) : round1(Number(r.actual_temp) - Number(r.set_temp)),
     }))
     .sort((x, y) => x.position - y.position);
-  return { ...a, floor: a.floor == null ? null : Number(a.floor), rooms };
+  const f = aptFloor(a.apartment_no);
+  return { ...a, floor: f != null ? f : a.floor == null ? null : Number(a.floor), rooms };
 }
 
 // ---------------------------------------------------------------------
@@ -198,7 +204,7 @@ function demoSeed() {
       const day = new Date(); day.setDate(day.getDate() - Math.floor(rnd() * 6));
       day.setHours(rnd() < 0.85 ? 6 + Math.floor(rnd() * 3) : 14 + Math.floor(rnd() * 6), Math.floor(rnd() * 60), 0, 0);
       apts.push({
-        id: 'demo-' + i, apartment_no: `${floor}/${String(['S', 'E', 'W', 'N'].indexOf(o) * 3 + 1 + Math.floor(rnd() * 3)).padStart(2, '0')}`,
+        id: 'demo-' + i, apartment_no: String(floor * 100 + ['S', 'E', 'W', 'N'].indexOf(o) * 3 + 1 + Math.floor(rnd() * 3)),
         first_name: names[i % names.length], orientation: o, floor, measured_at: day.toISOString(), rooms,
       });
       i++;
@@ -209,7 +215,7 @@ function demoSeed() {
   return apts.filter(a => (seen.has(a.apartment_no) ? false : seen.add(a.apartment_no)));
 }
 function demoBackend() {
-  const KEY = 'futes-demo-v2';
+  const KEY = 'futes-demo-v3';
   const read = () => {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.apts) return s; } catch { /* üres */ }
     return { apts: demoSeed(), users: {}, session: null };
@@ -241,7 +247,7 @@ function demoBackend() {
       await delay();
       const no = db.session; if (!no) throw new Error('Nincs bejelentkezve.');
       const rooms = p.rooms.map((r, i) => ({ position: i + 1, label: r.label || null, set_temp: r.set_temp, actual_temp: r.actual_temp, delta: round1(r.actual_temp - r.set_temp) }));
-      const rec = { id: 'demo-' + no, apartment_no: no, first_name: p.first_name, orientation: p.orientation, floor: p.floor, measured_at: p.measured_at, rooms };
+      const rec = { id: 'demo-' + no, apartment_no: no, first_name: p.first_name, orientation: p.orientation, floor: aptFloor(no), measured_at: p.measured_at, rooms };
       const idx = db.apts.findIndex(a => a.apartment_no === no);
       if (idx >= 0) db.apts[idx] = rec; else db.apts.push(rec);
       write();
@@ -421,21 +427,22 @@ function compassSvg(byOri) {
   </svg>`;
 }
 
+function heatCell(list, extraCls = '') {
+  if (!list.length) return `<td class="nodata">–</td>`;
+  const st = statsFor(list);
+  const low = st.apts < 3 ? ' low' : '';
+  return `<td class="lvl-${deltaLevel(st.delta)}${low} ${extraCls}" title="${st.apts} lakás, ${st.rooms} szoba${low ? ' – kevés adat' : ''}">${fmtD(st.delta)}<small>${st.apts} lakás</small></td>`;
+}
 function heatmap(apts) {
-  const buckets = [1, 2, 3, 4];
-  const cell = list => {
-    if (!list.length) return `<td class="nodata">–</td>`;
-    const s = statsFor(list);
-    return `<td class="lvl-${deltaLevel(s.delta)}" title="${s.apts} lakás, ${s.rooms} szoba">${fmtD(s.delta)}<small>${s.apts} lakás</small></td>`;
-  };
-  const rows = ORI_ORDER.map(o => {
-    const inO = apts.filter(a => a.orientation === o);
-    return `<tr><th class="row"><span class="ori-cell" style="--c:var(--ori-${o})"><span class="ori-dot"></span>${ORI[o].name}</span></th>
-      ${buckets.map(b => cell(inO.filter(a => roomBucket(a) === b))).join('')}${cell(inO).replace('<td ', '<td data-total ').replace('class="', 'class="total ')}</tr>`;
+  const floors = [...new Set(apts.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x);
+  const rows = floors.map(f => {
+    const onF = apts.filter(a => a.floor === f);
+    return `<tr><th class="row">${floorLabel(f)}</th>${ORI_ORDER.map(o => heatCell(onF.filter(a => a.orientation === o))).join('')}${heatCell(onF, 'total')}</tr>`;
   }).join('');
-  const totalRow = `<tr><th class="row">Összes</th>${buckets.map(b => cell(apts.filter(a => roomBucket(a) === b))).join('')}${cell(apts).replace('class="', 'class="total ')}</tr>`;
-  return `<table class="heat"><thead><tr><th></th>${buckets.map(b => `<th>${b} szobás</th>`).join('')}<th>Átlag</th></tr></thead>
-    <tbody>${rows}${totalRow}</tbody></table>`;
+  const totalRow = `<tr><th class="row">Átlag</th>${ORI_ORDER.map(o => heatCell(apts.filter(a => a.orientation === o), 'total')).join('')}${heatCell(apts, 'total')}</tr>`;
+  return `<table class="heat"><thead><tr><th></th>${ORI_ORDER.map(o => `<th><span class="ori-cell" style="--c:var(--ori-${o});justify-content:center"><span class="ori-dot"></span>${ORI[o].name}</span></th>`).join('')}<th>Átlag</th></tr></thead>
+    <tbody>${rows}${totalRow}</tbody></table>
+    <p class="muted small" style="margin-top:6px">Halvány cella: 3-nál kevesebb lakás – óvatosan értelmezendő.</p>`;
 }
 
 function scatter(apts) {
@@ -494,7 +501,7 @@ function aptItem(a, open = false) {
   return `<details class="apt ${mine ? 'mine' : ''}" ${open ? 'open' : ''}>
     <summary><div class="apt-no">${esc(a.apartment_no)}</div>
       <div class="apt-who"><b>${esc(a.first_name)} ${mine ? '<span class="tag me">te</span>' : ''}</b>
-        <span>${a.floor != null ? `${a.floor}. emelet · ` : ''}${a.rooms.length} szoba · ${fmtDateTime(a.measured_at)}${isMorning(a.measured_at) ? '' : ' · <span class="tag warn">délutáni</span>'}</span></div>
+        <span>${a.floor != null ? `${floorLabel(a.floor)} · ` : ''}${a.rooms.length} szoba · ${fmtDateTime(a.measured_at)}${isMorning(a.measured_at) ? '' : ' · <span class="tag warn">délutáni</span>'}</span></div>
       <div class="dots">${a.rooms.map(r => `<span class="dot-lvl lvl-${deltaLevel(r.delta)}" title="${esc(r.label)}: ${fmtD(r.delta)}"></span>`).join('')}</div>
       ${pill(d)}
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
@@ -549,7 +556,7 @@ function viewOverview() {
     </div>
     <div class="grid-2">
       <div class="card compass"><div class="card-head"><div><h2>Az épület oldalai</h2><p>Átlagos Δ fekvésenként – kattints egy oldalra a részletekért.</p></div></div>${compassSvg(byOri)}</div>
-      <div class="card"><div class="card-head"><div><h2>Fekvés × szobaszám</h2><p>Átlagos Δ (°C) – a tájolás vagy a lakásméret számít többet?</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>Fekvés × emelet</h2><p>Átlagos Δ (°C) – a tájolás vagy az emelet számít többet?</p></div></div>
         <div class="table-wrap">${heatmap(apts)}</div></div>
     </div>
     <div class="grid-2">
@@ -578,11 +585,15 @@ function viewOrientation(o) {
     const d = inO.flatMap(a => a.rooms.filter(r => r.position === pos)).map(r => r.delta);
     return { label: roomName(pos), sub: `${d.length} lakásban`, value: avg(d), min: d.length ? Math.min(...d) : null, max: d.length ? Math.max(...d) : null };
   });
-  const sorted = [...inO].sort((a, b) => aptDelta(a) - aptDelta(b));
+  const sorted = [...inO].sort((a, b) => (b.floor ?? -9) - (a.floor ?? -9) || a.apartment_no.localeCompare(b.apartment_no, 'hu', { numeric: true }));
+  const floorItems = [...new Set(inO.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x).map(f => {
+    const st = statsFor(inO.filter(a => a.floor === f));
+    return { label: floorLabel(f), sub: `${st.apts} lakás`, value: st.delta, min: st.min, max: st.max };
+  });
 
   return `<div class="stack fade-in" style="--c:var(--ori-${o.key})">
     <div class="hero"><div><div class="eyebrow"><span class="ori-dot" style="--c:var(--ori-${o.key})"></span>Fekvés</div>
-      <h1>${o.name} lakások</h1><p class="lead">${o.street} néző lakások. ${inO.length ? `A legnagyobb hidegben lévők vannak elöl.` : ''}</p></div>
+      <h1>${o.name} lakások</h1><p class="lead">${o.street} néző lakások. ${inO.length ? `A lakások emelet szerint, fentről lefelé.` : ''}</p></div>
       <div class="toolbar">${s.delta != null ? pill(s.delta, 'lg') : ''}</div></div>
     <div class="toolbar" style="justify-content:space-between">${morningToggle()}${legendHtml()}</div>
     ${inO.length ? `
@@ -596,6 +607,7 @@ function viewOrientation(o) {
       <div class="card"><div class="card-head"><div><h2>Szobaszám szerint</h2><p>${o.name} lakások átlagos Δ-ja a lakásméret szerint</p></div></div>${divergingBars(byBucket)}</div>
       <div class="card"><div class="card-head"><div><h2>Helyiség szerint</h2><p>Nappali és a további szobák átlagos Δ-ja</p></div></div>${divergingBars(typeItems)}</div>
     </div>
+    <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div></div>${divergingBars(floorItems)}</div>
     <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div></div>
       <div class="apt-list">${sorted.map(a => aptItem(a)).join('')}</div></div>
     ` : `<div class="card empty"><div class="em-ico">🧭</div><h2>Ebből a fekvésből még nincs ${state.morningOnly ? 'reggeli ' : ''}adat</h2>
@@ -697,7 +709,7 @@ function viewList(o) {
     return group + `<tr class="${mine ? 'me' : ''}">
       <td class="num">${a.rooms.length}</td>
       <td><b>${esc(a.apartment_no)}</b> ${mine ? '<span class="tag me">te</span>' : ''}${isMorning(a.measured_at) ? '' : ' <span class="tag warn">délutáni</span>'}</td>
-      <td>${esc(a.first_name)}</td><td class="num">${a.floor ?? '–'}</td>
+      <td>${esc(a.first_name)}</td><td class="num">${a.floor == null ? '–' : a.floor === 0 ? 'fsz.' : a.floor}</td>
       ${cols.map(i => {
         const r = a.rooms[i - 1];
         return r ? `<td class="roomcell" title="${esc(r.label)}"><span class="rc-temps">${fmt(r.set_temp)} → ${fmt(r.actual_temp)}</span>${pill(r.delta)}</td>` : '<td class="muted">·</td>';
@@ -739,7 +751,7 @@ function viewMine() {
       <div class="eyebrow muted small" style="font-weight:800;letter-spacing:.1em;text-transform:uppercase">Saját lakásom</div>
       <h1>${esc(a.apartment_no)} · ${esc(a.first_name)}</h1>
       <p class="muted"><span class="ori-cell" style="--c:var(--ori-${a.orientation})"><span class="ori-dot"></span>${ORI[a.orientation].name}</span> (${ORI[a.orientation].street})
-        ${a.floor != null ? ` · ${a.floor}. emelet` : ''} · ${a.rooms.length} szoba</p>
+        ${a.floor != null ? ` · ${floorLabel(a.floor)}` : ''} · ${a.rooms.length} szoba</p>
       <p class="muted small">Mérve: ${fmtDateTime(a.measured_at)} ${isMorning(a.measured_at) ? '<span class="tag">reggeli</span>' : '<span class="tag warn">nem reggeli – nem számít bele a reggeli összesítőbe</span>'}</p>
       <div class="toolbar" style="margin-top:6px"><a class="btn btn-primary" href="#/szerkesztes">✏️ Adatok módosítása / újramérés</a></div></div>
       <div class="big-delta lvl-${deltaLevel(d)}"><div class="v">${fmtD(d)}</div><div class="l">°C átlagos eltérés</div></div></div></div>
@@ -786,7 +798,7 @@ function viewEdit() {
       <h2>A lakás</h2>
       <div class="form-row-2">
         <div class="field"><label for="f-name">Keresztnév</label><input class="input" id="f-name" autocomplete="given-name" maxlength="40" value="${esc(draft.first_name)}" required placeholder="pl. Anna"></div>
-        <div class="field"><label for="f-floor">Emelet <span class="hint">(nem kötelező)</span></label><input class="input" id="f-floor" type="number" inputmode="numeric" min="-1" max="30" value="${esc(draft.floor)}" placeholder="pl. 3"></div>
+        <div class="field"><span class="label">Emelet és ajtó</span><div class="input readonly">${esc(aptDescr(state.me) || '–')}</div><span class="hint">A lakásszámból számolva.</span></div>
       </div>
       <div class="field"><span class="label">Fekvés – merre néznek az ablakaid?</span>
         <div class="ori-picker" role="radiogroup">${ORI_ORDER.map(k => `<div class="ori-opt" style="--c:var(--ori-${k})">
@@ -901,12 +913,10 @@ function mountEdit(root) {
     const err = $('#form-error'); err.textContent = '';
     const first_name = $('#f-name').value.trim();
     const orientation = ($('input[name="ori"]:checked', form) || {}).value;
-    const floorRaw = $('#f-floor').value.trim();
     const timeVal = $('#f-time').value;
     const problems = [];
     if (!first_name) problems.push('Add meg a keresztneved.');
     if (!orientation) problems.push('Válaszd ki a lakás fekvését.');
-    if (floorRaw && (!/^-?\d+$/.test(floorRaw) || Number(floorRaw) < -1 || Number(floorRaw) > 30)) problems.push('Az emelet −1 és 30 közötti egész szám legyen.');
     const rooms = draft.rooms.map((r, i) => {
       const set = Number(r.set_temp), act = parseNum(r.actual_temp);
       if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${roomName(i + 1)}: a beállított érték 10 és 30 °C között legyen.`);
@@ -925,7 +935,7 @@ function mountEdit(root) {
     }
     const btn = $('#btn-save'); btn.disabled = true; btn.textContent = 'Mentés…';
     try {
-      await state.api.save({ first_name, orientation, floor: floorRaw === '' ? null : Number(floorRaw), measured_at: iso, rooms });
+      await state.api.save({ first_name, orientation, measured_at: iso, rooms });
       await reload();
       toast('Elmentve – köszönjük! 🎉');
       location.hash = '#/sajat';
@@ -943,7 +953,7 @@ function viewLogin() {
   return `<div class="auth-wrap fade-in">${morningBanner()}
     <form class="card auth-card form-grid" id="login-form" novalidate>
       <div><h1>Belépés</h1><p class="muted">A dashboard belépés nélkül is látható – belépni a saját adataid szerkesztéséhez kell.</p></div>
-      <div class="field"><label for="l-apt">Lakásszám</label><input class="input" id="l-apt" autocomplete="username" placeholder="pl. 3/12" required></div>
+      <div class="field"><label for="l-apt">Lakásszám</label><input class="input" id="l-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required></div>
       <div class="field"><label for="l-pw">Jelszó</label><input class="input" id="l-pw" type="password" autocomplete="current-password" required></div>
       <div class="error-text" id="l-err" role="alert"></div>
       <button class="btn btn-primary btn-lg btn-block" type="submit">Belépés</button>
@@ -954,8 +964,8 @@ function viewRegister() {
   return `<div class="auth-wrap fade-in">${morningBanner()}
     <form class="card auth-card form-grid" id="reg-form" novalidate>
       <div><h1>Regisztráció</h1><p class="muted">A lakásszámod lesz az azonosítód. Lakásonként egy regisztráció lehetséges.</p></div>
-      <div class="field"><label for="r-apt">Lakásszám</label><input class="input" id="r-apt" autocomplete="username" placeholder="pl. 3/12" required>
-        <span class="hint">Úgy írd, ahogy az ajtón / a postaládán szerepel.</span></div>
+      <div class="field"><label for="r-apt">Lakásszám</label><input class="input" id="r-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required>
+        <span class="hint" id="r-apt-hint">Emelet + ajtószám, pl. <b>504</b> = 5. emelet, 04-es ajtó.</span></div>
       <div class="field"><label for="r-pw">Jelszó</label><input class="input" id="r-pw" type="password" autocomplete="new-password" minlength="6" required><span class="hint">Legalább 6 karakter.</span></div>
       <div class="field"><label for="r-pw2">Jelszó még egyszer</label><input class="input" id="r-pw2" type="password" autocomplete="new-password" minlength="6" required></div>
       <label class="check"><input type="checkbox" id="r-ok"> Tudomásul veszem, hogy a lakásszámom, a keresztnevem és a mért adataim mindenki számára láthatók, aki ismeri az oldal linkjét.</label>
@@ -968,7 +978,7 @@ function viewForgot() {
   return `<div class="auth-wrap fade-in">
     <form class="card auth-card form-grid" id="fg-form" novalidate>
       <div><h1>Elfelejtett jelszó</h1><p class="muted">Add meg a lakásszámod és a regisztrációkor kapott <b>helyreállító kódot</b> (pl. K7QM-4XPA), majd válassz új jelszót.</p></div>
-      <div class="field"><label for="f-apt">Lakásszám</label><input class="input" id="f-apt" autocomplete="username" placeholder="pl. 3/12" required></div>
+      <div class="field"><label for="f-apt">Lakásszám</label><input class="input" id="f-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required></div>
       <div class="field"><label for="f-code">Helyreállító kód</label><input class="input code" id="f-code" autocomplete="one-time-code" placeholder="XXXX-XXXX" maxlength="12" required></div>
       <div class="field"><label for="f-pw">Új jelszó</label><input class="input" id="f-pw" type="password" autocomplete="new-password" minlength="6" required></div>
       <div class="field"><label for="f-pw2">Új jelszó még egyszer</label><input class="input" id="f-pw2" type="password" autocomplete="new-password" minlength="6" required></div>
@@ -997,11 +1007,15 @@ function mountAuth(root) {
   });
 
   const reg = $('#reg-form', root);
+  if (reg) $('#r-apt', reg).addEventListener('input', e => {
+    const no = normalizeAptNo(e.target.value);
+    $('#r-apt-hint').innerHTML = validAptNo(no) ? `✓ <b>${esc(aptDescr(no))}</b>` : 'Emelet + ajtószám, pl. <b>504</b> = 5. emelet, 04-es ajtó.';
+  });
   if (reg) reg.addEventListener('submit', async e => {
     e.preventDefault();
     const no = normalizeAptNo($('#r-apt').value), pw = $('#r-pw').value, pw2 = $('#r-pw2').value, err = $('#r-err');
     err.textContent = '';
-    if (!validAptNo(no)) { err.textContent = 'Adj meg egy érvényes lakásszámot (pl. 3/12). Csak betű, szám, „/” és „-” lehet benne.'; return; }
+    if (!validAptNo(no)) { err.textContent = 'A lakásszám csak számjegyekből álljon: emelet + kétjegyű ajtószám, pl. 504.'; return; }
     if (pw.length < 6) { err.textContent = 'A jelszó legalább 6 karakter legyen.'; return; }
     if (pw !== pw2) { err.textContent = 'A két jelszó nem egyezik.'; return; }
     if (!$('#r-ok').checked) { err.textContent = 'A regisztrációhoz fogadd el az adatkezelési tájékoztatót.'; return; }
