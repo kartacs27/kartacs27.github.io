@@ -512,3 +512,30 @@ table.list-table tr.total td { border-top: 10px solid var(--bg-elev); }
 .qr-mini { background: #fff; border-radius: 12px; padding: 6px; border: 1px solid var(--border); }
 @media (max-width: 640px) { .share-card { grid-template-columns: 1fr; text-align: center; justify-items: center; } }
 @media (max-width: 480px) { .hide-sm { display: none; } }
+
+/* ============================ Photo hero ============================ */
+.photo-hero { position: relative; border-radius: 22px; overflow: hidden; min-height: 360px; display: flex; align-items: flex-end;
+  box-shadow: var(--shadow); border: 1px solid var(--border); isolation: isolate; }
+.photo-hero picture, .photo-hero img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-hero img { object-fit: cover; object-position: 50% 42%; z-index: -2; transform: scale(1.03); animation: heroZoom 1.6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes heroZoom { from { transform: scale(1.1); } to { transform: scale(1.03); } }
+.photo-hero-shade { position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(9, 14, 28, .82) 0%, rgba(9, 14, 28, .55) 45%, rgba(9, 14, 28, .05) 80%),
+              linear-gradient(0deg, rgba(9, 14, 28, .35), transparent 45%); }
+.photo-hero-body { padding: 34px 32px; max-width: 640px; color: #fff; display: flex; flex-direction: column; gap: 10px; }
+.photo-hero-body h1 { color: #fff; font-size: clamp(30px, 4.4vw, 46px); }
+.photo-hero-body .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.photo-hero-body .lead { color: rgba(255,255,255,.86); margin: 0; }
+.photo-hero-body .toolbar { margin-top: 8px; }
+.photo-hero-caption { position: absolute; right: 14px; bottom: 12px; font-size: 11px; font-weight: 700; color: #fff;
+  background: rgba(9, 14, 28, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 4px 10px; border-radius: 999px; }
+.photo-hero.small { min-height: 150px; border-radius: 18px; }
+.photo-hero.small .photo-hero-shade { background: linear-gradient(0deg, rgba(9, 14, 28, .35), transparent 60%); }
+.photo-hero.small .photo-hero-body { display: none; }
+@media (max-width: 700px) {
+  .photo-hero { min-height: 340px; }
+  .photo-hero img { object-position: 60% 40%; }
+  .photo-hero-shade { background: linear-gradient(0deg, rgba(9, 14, 28, .88) 0%, rgba(9, 14, 28, .55) 55%, rgba(9, 14, 28, .1) 100%); }
+  .photo-hero-body { padding: 22px 18px 44px; }
+  .photo-hero.small { min-height: 120px; }
+}

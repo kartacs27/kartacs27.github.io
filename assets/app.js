@@ -344,6 +344,17 @@ const measureTip = () => `
   <div class="banner info"><span class="ico">💡</span><div><strong>Tipp:</strong> ha teheted, reggel mérj, amikor még nem süt be a nap –
   így jobban összehasonlíthatók a lakások.</div></div>`;
 
+// A ház fotója (Kartács utcai oldal) – dekoratív fejléc.
+function photoHero(inner, small = false) {
+  return `<section class="photo-hero ${small ? 'small' : ''}">
+    <picture><source media="(max-width: 700px)" srcset="assets/img/haz-kartacs-800.webp">
+      <img src="assets/img/haz-kartacs.webp" alt="A ház a Kartács utca felől" loading="eager" decoding="async"></picture>
+    <div class="photo-hero-shade"></div>
+    <div class="photo-hero-body">${inner}</div>
+    <span class="photo-hero-caption">📍 Kartács utcai oldal (északi)</span>
+  </section>`;
+}
+
 function legendHtml() {
   return `<div class="legend">
     <span class="lvl-cold2"><i></i>≤ −1,5 hideg</span><span class="lvl-cold1"><i></i>kissé hideg</span>
@@ -525,6 +536,7 @@ function viewOverview() {
 
   if (!state.apts.length) {
     return `<div class="stack fade-in">
+      ${photoHero('<div class="eyebrow">Fűtés-felmérés</div><h1>Hogyan fűt a ház?</h1>')}
       <div class="card empty"><div class="em-ico">🌡️</div><h2>Még senki sem rögzített adatot</h2>
       <p class="muted">Légy te az első! Regisztrálj a lakásszámoddal, és add meg a termosztátjaid beállított és mért értékét.</p>${cta}</div></div>`;
   }
@@ -535,9 +547,9 @@ function viewOverview() {
   });
 
   return `<div class="stack fade-in">
-    <div class="hero"><div><div class="eyebrow">Összesítő</div><h1>Hogyan fűt a ház?</h1>
-      <p class="lead">A termosztáton beállított és a szobában mért hőmérséklet különbsége (Δ = tényleges − beállított). Negatív: hidegebb, pozitív: melegebb a beállítottnál.</p></div>
-      <div class="toolbar">${cta}</div></div>
+    ${photoHero(`<div class="eyebrow">Összesítő</div><h1>Hogyan fűt a ház?</h1>
+      <p class="lead">A termosztáton beállított és a szobában mért hőmérséklet különbsége (Δ = tényleges − beállított). Negatív: hidegebb, pozitív: melegebb a beállítottnál.</p>
+      <div class="toolbar">${cta}</div>`)}
     <div class="toolbar" style="justify-content:flex-end">${legendHtml()}</div>
     ${apts.length ? `
     <div class="grid-kpi">
@@ -930,7 +942,7 @@ function mountEdit(root) {
 
 // ------------------------------ Belépés / regisztráció ------------------------------
 function viewLogin() {
-  return `<div class="auth-wrap fade-in">
+  return `<div class="auth-wrap fade-in">${photoHero('', true)}
     <form class="card auth-card form-grid" id="login-form" novalidate>
       <div><h1>Belépés</h1><p class="muted">A dashboard belépés nélkül is látható – belépni a saját adataid szerkesztéséhez kell.</p></div>
       <div class="field"><label for="l-apt">Lakásszám</label><input class="input" id="l-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required></div>
@@ -941,7 +953,7 @@ function viewLogin() {
     </form></div>`;
 }
 function viewRegister() {
-  return `<div class="auth-wrap fade-in">${measureTip()}
+  return `<div class="auth-wrap fade-in">${photoHero('', true)}${measureTip()}
     <form class="card auth-card form-grid" id="reg-form" novalidate>
       <div><h1>Regisztráció</h1><p class="muted">A lakásszámod lesz az azonosítód. Lakásonként egy regisztráció lehetséges.</p></div>
       <div class="field"><label for="r-apt">Lakásszám</label><input class="input" id="r-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required>
