@@ -104,6 +104,7 @@ function normalizeApt(a) {
       set_temp: Number(r.set_temp),
       actual_temp: Number(r.actual_temp),
       delta: r.delta != null ? Number(r.delta) : round1(Number(r.actual_temp) - Number(r.set_temp)),
+      feeling: r.feeling == null || r.feeling === '' ? null : Number(r.feeling),
     }))
     .sort((x, y) => x.position - y.position);
   const f = aptFloor(a.apartment_no);
@@ -135,7 +136,7 @@ async function supabaseBackend() {
   return {
     async load() {
       return wrap(async () => must(await sb.from('apartments')
-        .select('id,apartment_no,first_name,orientation,floor,measured_at,updated_at,rooms(position,label,set_temp,actual_temp,delta)')
+        .select('id,apartment_no,first_name,orientation,floor,measured_at,updated_at,rooms(position,label,set_temp,actual_temp,delta,feeling)')
         .order('apartment_no')));
     },
     async currentApt() {
@@ -199,7 +200,9 @@ function demoSeed() {
         const set = 20 + Math.round(rnd() * 6) / 2;
         const roomBias = label === 'Nappali' ? -0.3 : label === '1. szoba' ? 0.2 : 0;
         const actual = round1(set + bias[o] + floorBias + roomBias - (n - 2) * 0.25 + gauss() * 0.9);
-        return { position: idx + 1, label, set_temp: set, actual_temp: actual, delta: round1(actual - set) };
+        const dd = actual - set + gauss() * 0.8;
+        const feeling = dd < -1.1 ? -1 : dd > 0.7 ? 1 : 0;
+        return { position: idx + 1, label, set_temp: set, actual_temp: actual, delta: round1(actual - set), feeling };
       });
       const day = new Date(); day.setDate(day.getDate() - Math.floor(rnd() * 6));
       day.setHours(rnd() < 0.85 ? 6 + Math.floor(rnd() * 3) : 14 + Math.floor(rnd() * 6), Math.floor(rnd() * 60), 0, 0);
@@ -215,7 +218,7 @@ function demoSeed() {
   return apts.filter(a => (seen.has(a.apartment_no) ? false : seen.add(a.apartment_no)));
 }
 function demoBackend() {
-  const KEY = 'futes-demo-v3';
+  const KEY = 'futes-demo-v4';
   const read = () => {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.apts) return s; } catch { /* üres */ }
     return { apts: demoSeed(), users: {}, session: null };
@@ -247,7 +250,7 @@ function demoBackend() {
     async save(p) {
       await delay();
       const no = db.session; if (!no) throw new Error('Nincs bejelentkezve.');
-      const rooms = p.rooms.map((r, i) => ({ position: i + 1, label: r.label || null, set_temp: r.set_temp, actual_temp: r.actual_temp, delta: round1(r.actual_temp - r.set_temp) }));
+      const rooms = p.rooms.map((r, i) => ({ position: i + 1, label: r.label || null, set_temp: r.set_temp, actual_temp: r.actual_temp, delta: round1(r.actual_temp - r.set_temp), feeling: r.feeling }));
       const rec = { id: 'demo-' + no, apartment_no: no, first_name: p.first_name, orientation: p.orientation, floor: aptFloor(no), measured_at: p.measured_at, rooms };
       const idx = db.apts.findIndex(a => a.apartment_no === no);
       if (idx >= 0) db.apts[idx] = rec; else db.apts.push(rec);
@@ -353,6 +356,42 @@ function photoHero(inner, small = false) {
     <div class="photo-hero-body">${inner}</div>
     <span class="photo-hero-caption">📍 Kartács utcai oldal (északi)</span>
   </section>`;
+}
+
+// ------------------------------ Hőérzet ------------------------------
+const FEEL = {
+  '-1': { key: -1, label: 'Hidegebb', long: 'hidegnek érzi', emoji: '🥶', cls: 'cold' },
+  '0': { key: 0, label: 'Pont jó', long: 'pont jónak érzi', emoji: '🙂', cls: 'ok' },
+  '1': { key: 1, label: 'Melegebb', long: 'melegnek érzi', emoji: '🥵', cls: 'hot' },
+};
+const FEEL_ORDER = [-1, 0, 1];
+const feelBadge = f => (f == null || !FEEL[f] ? '<span class="muted" title="nincs megadva">–</span>'
+  : `<span class="feel feel-${FEEL[f].cls}" title="Hőérzet: ${FEEL[f].label}">${FEEL[f].emoji}<span class="feel-txt"> ${FEEL[f].label}</span></span>`);
+const feelEmoji = f => (f == null || !FEEL[f] ? '' : `<span class="feel-e" title="Hőérzet: ${FEEL[f].label}">${FEEL[f].emoji}</span>`);
+function feelStats(rooms) {
+  const rs = rooms.filter(r => r.feeling != null);
+  const c = { '-1': 0, '0': 0, '1': 0 };
+  rs.forEach(r => { c[r.feeling]++; });
+  return { n: rs.length, c, share: f => (rs.length ? c[f] / rs.length : 0) };
+}
+function feelBar(rooms) {
+  const st = feelStats(rooms);
+  if (!st.n) return '<div class="feelbar empty"><span>nincs adat</span></div>';
+  return `<div class="feelbar" title="${FEEL_ORDER.map(f => `${FEEL[f].label}: ${st.c[f]}`).join(' · ')}">${FEEL_ORDER.map(f => {
+    const pct = st.share(f) * 100;
+    return pct ? `<span class="fb fb-${FEEL[f].cls}" style="width:${pct}%">${pct >= 12 ? `${FEEL[f].emoji} ${nf0.format(pct)}%` : ''}</span>` : '';
+  }).join('')}</div>`;
+}
+function feelRows(items) {
+  return `<div class="feelrows">${items.map(it => `<div class="feelrow"><div class="dbar-label">${it.label}<small>${feelStats(it.rooms).n} szoba</small></div>${feelBar(it.rooms)}</div>`).join('')}
+    <div class="legend">${FEEL_ORDER.map(f => `<span><span class="feel-dot feel-${FEEL[f].cls}"></span>${FEEL[f].emoji} ${FEEL[f].label}</span>`).join('')}</div></div>`;
+}
+// Mérés és érzet összevetése: mekkora az átlagos Δ azoknál, akik hidegnek / jónak / melegnek érzik.
+function feelVsDelta(rooms) {
+  return divergingBars(FEEL_ORDER.map(f => {
+    const d = rooms.filter(r => r.feeling === f).map(r => r.delta);
+    return { label: `${FEEL[f].emoji} ${FEEL[f].label}`, sub: `${d.length} szoba`, value: avg(d), min: d.length ? Math.min(...d) : null, max: d.length ? Math.max(...d) : null };
+  }), { emptyText: 'Még nincs hőérzet-adat.' });
 }
 
 function legendHtml() {
@@ -501,9 +540,9 @@ function summaryTable(apts) {
 
 function roomTable(a) {
   const s = statsFor([a]);
-  return `<div class="table-wrap"><table class="data"><thead><tr><th>Szoba</th><th class="num">Beállított</th><th class="num">Tényleges</th><th class="num">Δ</th></tr></thead><tbody>
-    ${a.rooms.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.set_temp)} °C</td><td class="num">${fmt(r.actual_temp)} °C</td><td class="num">${pill(r.delta)}</td></tr>`).join('')}
-    <tr class="total"><td>Lakás átlaga</td><td class="num">${fmt(s.set)} °C</td><td class="num">${fmt(s.actual)} °C</td><td class="num">${pill(s.delta)}</td></tr>
+  return `<div class="table-wrap"><table class="data"><thead><tr><th>Szoba</th><th class="num">Beállított</th><th class="num">Tényleges</th><th class="num">Δ</th><th>Hőérzet</th></tr></thead><tbody>
+    ${a.rooms.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.set_temp)} °C</td><td class="num">${fmt(r.actual_temp)} °C</td><td class="num">${pill(r.delta)}</td><td>${feelBadge(r.feeling)}</td></tr>`).join('')}
+    <tr class="total"><td>Lakás átlaga</td><td class="num">${fmt(s.set)} °C</td><td class="num">${fmt(s.actual)} °C</td><td class="num">${pill(s.delta)}</td><td></td></tr>
   </tbody></table></div>`;
 }
 
@@ -514,7 +553,7 @@ function aptItem(a, open = false) {
     <summary><div class="apt-no">${esc(a.apartment_no)}</div>
       <div class="apt-who"><b>${esc(a.first_name)} ${mine ? '<span class="tag me">te</span>' : ''}</b>
         <span>${a.floor != null ? `${floorLabel(a.floor)} · ` : ''}${a.rooms.length} szoba · ${fmtDateTime(a.measured_at)}</span></div>
-      <div class="dots">${a.rooms.map(r => `<span class="dot-lvl lvl-${deltaLevel(r.delta)}" title="${esc(r.label)}: ${fmtD(r.delta)}"></span>`).join('')}</div>
+      <div class="dots">${a.rooms.map(r => `<span class="dot-lvl lvl-${deltaLevel(r.delta)}" title="${esc(r.label)}: ${fmtD(r.delta)}${r.feeling != null ? ' · ' + FEEL[r.feeling].label : ''}"></span>`).join('')}<span class="dots-feel">${a.rooms.map(r => feelEmoji(r.feeling)).join('')}</span></div>
       ${pill(d)}
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
     </summary>
@@ -556,7 +595,7 @@ function viewOverview() {
       ${kpi('Kitöltött lakások', countSpan(s.apts), `${s.rooms} termosztát`, 'var(--accent)')}
       ${kpi('Házátlag Δ', `<span class="text-lvl lvl-${deltaLevel(s.delta)}">${countSpan(s.delta, 1, true)}<small>°C</small></span>`, deltaSentence(s.delta), `var(--${deltaLevel(s.delta)})`)}
       ${kpi('Leghidegebb fekvés', coldest ? `<span style="color:var(--ori-${coldest})">${ORI[coldest].name}</span>` : '–', coldest ? `${fmtD(byOri[coldest].delta)} °C · ${ORI[coldest].street}` : '', coldest ? `var(--ori-${coldest})` : '')}
-      ${kpi('Hideg szobák', `${countSpan(s.coldShare != null ? s.coldShare * 100 : null)}<small>%</small>`, '1 °C-nál többel hidegebbek', 'var(--cold2)')}
+      ${(() => { const fs = feelStats(apts.flatMap(a => a.rooms)); return kpi('Hidegnek érzik', `${countSpan(fs.n ? fs.share(-1) * 100 : null)}<small>%</small>`, `a szobák ${s.coldShare != null ? nf0.format(s.coldShare * 100) : '–'}%-a mérve is 1 °C-nál hidegebb`, 'var(--cold2)'); })()}
     </div>
     <div class="grid-2">
       <div class="card compass"><div class="card-head"><div><h2>Az épület oldalai</h2><p>Átlagos Δ fekvésenként – kattints egy oldalra a részletekért.</p></div></div>${compassSvg(byOri)}</div>
@@ -568,6 +607,12 @@ function viewOverview() {
         ${divergingBars(ORI_ORDER.map(o => ({ label: ORI[o].name, sub: `${byOri[o].apts} lakás`, value: byOri[o].delta, min: byOri[o].min, max: byOri[o].max, href: `#/fekves/${ORI[o].slug}` })))}</div>
       <div class="card"><div class="card-head"><div><h2>Átlagos Δ emelet szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div></div>
         ${divergingBars(byFloor)}</div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet fekvésenként</h2><p>Hogyan érzik a lakók a szobáikat – a számok mellett ez is sokat mond.</p></div></div>
+        ${feelRows([...ORI_ORDER.map(o => ({ label: ORI[o].name, rooms: apts.filter(a => a.orientation === o).flatMap(a => a.rooms) })), { label: '<b>Összes</b>', rooms: apts.flatMap(a => a.rooms) }])}</div>
+      <div class="card"><div class="card-head"><div><h2>Érzet és mérés</h2><p>Átlagos Δ aszerint, hogy a lakó hogyan érzi a szobát. Ha a „hidegebb” csoport Δ-ja is negatív, a mérés igazolja az érzetet.</p></div></div>
+        ${feelVsDelta(apts.flatMap(a => a.rooms))}</div>
     </div>
     <div class="card scatter"><div class="card-head"><div><h2>Minden termosztát egy ponton</h2><p>A szaggatott vonalon egyezik a beállított és a mért érték. Alatta hidegebb, felette melegebb a szoba.</p></div></div>${scatter(apts)}</div>
     <div class="card"><div class="card-head"><div><h2>Összesítő táblázat</h2><p>Szobánként súlyozott átlagok (°C)</p></div></div>${summaryTable(apts)}</div>
@@ -614,7 +659,11 @@ function viewOrientation(o) {
       <div class="card"><div class="card-head"><div><h2>Szobaszám szerint</h2><p>${o.name} lakások átlagos Δ-ja a lakásméret szerint</p></div></div>${divergingBars(byBucket)}</div>
       <div class="card"><div class="card-head"><div><h2>Helyiség szerint</h2><p>Nappali és a további szobák átlagos Δ-ja</p></div></div>${divergingBars(typeItems)}</div>
     </div>
-    <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div></div>${divergingBars(floorItems)}</div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div></div>${divergingBars(floorItems)}</div>
+      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet</h2><p>Helyiségenként, hogyan érzik a ${o.name.toLowerCase()} lakások lakói</p></div></div>
+        ${feelRows([...Array.from({ length: MAX_ROOMS }, (_, i) => ({ label: roomName(i + 1), rooms: inO.flatMap(a => a.rooms.filter(r => r.position === i + 1)) })), { label: '<b>Összes</b>', rooms: inO.flatMap(a => a.rooms) }])}</div>
+    </div>
     <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div></div>
       <div class="apt-list">${sorted.map(a => aptItem(a)).join('')}</div></div>
     ` : `<div class="card empty"><div class="em-ico">🧭</div><h2>Ebből a fekvésből még nincs adat</h2>
@@ -633,12 +682,12 @@ function oriFilterChips(base, current) {
 function bucketTable(list, b) {
   const maxPos = b;
   const row = (label, rooms, apts, cls = '') => {
-    if (!rooms.length) return `<tr class="${cls}"><td>${label}</td><td class="num">0</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>`;
+    if (!rooms.length) return `<tr class="${cls}"><td>${label}</td><td class="num">0</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td></td></tr>`;
     const d = rooms.map(r => r.delta);
     return `<tr class="${cls}"><td>${label}</td><td class="num">${apts}</td>
       <td class="num">${fmt(avg(rooms.map(r => r.set_temp)))}</td><td class="num">${fmt(Math.max(...rooms.map(r => r.set_temp)))}</td>
       <td class="num">${fmt(avg(rooms.map(r => r.actual_temp)))}</td><td class="num">${pill(avg(d))}</td>
-      <td class="num">${fmtD(Math.min(...d))}</td><td class="num">${fmtD(Math.max(...d))}</td></tr>`;
+      <td class="num">${fmtD(Math.min(...d))}</td><td class="num">${fmtD(Math.max(...d))}</td><td class="feelcell">${feelBar(rooms)}</td></tr>`;
   };
   const rows = [];
   for (let pos = 1; pos <= maxPos; pos++) {
@@ -648,7 +697,7 @@ function bucketTable(list, b) {
   }
   rows.push(row('Lakás átlag', list.flatMap(a => a.rooms), list.length, 'total'));
   return `<div class="table-wrap"><table class="data"><thead><tr><th>Szoba</th><th class="num">Lakás</th>
-    <th class="num">Átl. beállított</th><th class="num">Max beállított</th><th class="num">Átl. tényleges</th><th class="num">Átl. Δ</th><th class="num">Min Δ</th><th class="num">Max Δ</th></tr></thead>
+    <th class="num">Átl. beállított</th><th class="num">Max beállított</th><th class="num">Átl. tényleges</th><th class="num">Átl. Δ</th><th class="num">Min Δ</th><th class="num">Max Δ</th><th>Hőérzet</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table></div>`;
 }
 
@@ -719,7 +768,7 @@ function viewList(o) {
       <td>${esc(a.first_name)}</td><td class="num">${a.floor == null ? '–' : a.floor === 0 ? 'fsz.' : a.floor}</td>
       ${cols.map(i => {
         const r = a.rooms[i - 1];
-        return r ? `<td class="roomcell" title="${esc(r.label)}"><span class="rc-temps">${fmt(r.set_temp)} → ${fmt(r.actual_temp)}</span>${pill(r.delta)}</td>` : '<td class="muted">·</td>';
+        return r ? `<td class="roomcell" title="${esc(r.label)}"><span class="rc-temps">${fmt(r.set_temp)} → ${fmt(r.actual_temp)}</span>${pill(r.delta)}${feelEmoji(r.feeling)}</td>` : '<td class="muted">·</td>';
       }).join('')}
       <td class="num">${pill(aptDelta(a))}</td></tr>`
       + (apts[idx + 1]?.orientation !== a.orientation
@@ -787,11 +836,11 @@ function makeDraft() {
     return {
       first_name: a.first_name, orientation: a.orientation, floor: a.floor ?? '',
       measured_at: toLocalInput(new Date()),
-      rooms: a.rooms.slice(0, MAX_ROOMS).map(r => ({ set_temp: r.set_temp, actual_temp: String(r.actual_temp).replace('.', ',') })),
+      rooms: a.rooms.slice(0, MAX_ROOMS).map(r => ({ set_temp: r.set_temp, actual_temp: String(r.actual_temp).replace('.', ','), feeling: r.feeling })),
       existing: true,
     };
   }
-  return { first_name: state.myName || '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: 21, actual_temp: '' }], existing: false };
+  return { first_name: state.myName || '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: 21, actual_temp: '', feeling: null }], existing: false };
 }
 
 function viewEdit() {
@@ -845,6 +894,8 @@ function roomCardHtml(r, i) {
         <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="19,8" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.1" aria-label="növelés">+</button></div></div>
     </div>
     <div class="rc-delta lvl-${deltaLevel(d)}" data-delta><span>${d == null ? 'Add meg a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b></div>
+    <div class="field"><span class="label">Hőérzet – milyennek érzed ezt a szobát?</span>
+      <div class="feel-pick" role="radiogroup" aria-label="${roomName(i + 1)} hőérzet">${FEEL_ORDER.map(f => `<button type="button" role="radio" class="feel-${FEEL[f].cls}" data-feel="${f}" aria-checked="${r.feeling === f}">${FEEL[f].emoji}<span>${FEEL[f].label}</span></button>`).join('')}</div></div>
   </div>`;
 }
 
@@ -871,7 +922,7 @@ function mountEdit(root) {
   $('#room-count', form).addEventListener('click', e => {
     const b = e.target.closest('button[data-n]'); if (!b) return;
     const n = Number(b.dataset.n);
-    while (draft.rooms.length < n) draft.rooms.push({ set_temp: draft.rooms.at(-1)?.set_temp ?? 21, actual_temp: '' });
+    while (draft.rooms.length < n) draft.rooms.push({ set_temp: draft.rooms.at(-1)?.set_temp ?? 21, actual_temp: '', feeling: null });
     draft.rooms.length = n;
     $$('#room-count button', form).forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.n) === n)));
     renderRooms();
@@ -879,6 +930,12 @@ function mountEdit(root) {
   roomsEl.addEventListener('click', e => {
     const card = e.target.closest('.room-card'); if (!card) return;
     const i = Number(card.dataset.i), r = draft.rooms[i];
+    const fb = e.target.closest('[data-feel]');
+    if (fb) {
+      r.feeling = Number(fb.dataset.feel);
+      $$('[data-feel]', card).forEach(x => x.setAttribute('aria-checked', String(Number(x.dataset.feel) === r.feeling)));
+      return;
+    }
     const step = e.target.closest('[data-step]');
     if (step) {
       r.set_temp = clamp(round1(Number(r.set_temp) + Number(step.dataset.step)), 10, 30);
@@ -918,7 +975,8 @@ function mountEdit(root) {
       const set = Number(r.set_temp), act = parseNum(r.actual_temp);
       if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${roomName(i + 1)}: a beállított érték 10 és 30 °C között legyen.`);
       if (!Number.isFinite(act) || act < 5 || act > 35) problems.push(`${roomName(i + 1)}: add meg a mért értéket (5–35 °C).`);
-      return { label: roomName(i + 1), set_temp: round1(set), actual_temp: round1(act) };
+      if (r.feeling == null) problems.push(`${roomName(i + 1)}: válaszd ki a hőérzetet (hidegebb / pont jó / melegebb).`);
+      return { label: roomName(i + 1), set_temp: round1(set), actual_temp: round1(act), feeling: r.feeling };
     });
     const t = timeVal ? new Date(timeVal) : null;
     if (!t || Number.isNaN(t.getTime())) problems.push('Add meg a mérés időpontját.');

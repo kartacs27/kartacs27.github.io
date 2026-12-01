@@ -539,3 +539,26 @@ table.list-table tr.total td { border-top: 10px solid var(--bg-elev); }
   .photo-hero-body { padding: 22px 18px 44px; }
   .photo-hero.small { min-height: 120px; }
 }
+
+/* ============================ Hőérzet ============================ */
+.feel-cold { --fc: var(--cold2); } .feel-ok { --fc: var(--ok); } .feel-hot { --fc: var(--hot2); }
+.feel { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; color: color-mix(in srgb, var(--fc) 80%, var(--text)); white-space: nowrap; }
+.feel-e { margin-left: 4px; font-size: 14px; }
+.feel-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--fc); display: inline-block; }
+.feel-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.feel-pick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--border-strong); background: var(--bg-elev); font-size: 22px; line-height: 1; transition: all .15s; }
+.feel-pick button span { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.feel-pick button:hover { border-color: var(--fc); }
+.feel-pick button[aria-checked="true"] { border-color: var(--fc); background: color-mix(in srgb, var(--fc) 14%, var(--bg-elev)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fc) 18%, transparent); }
+.feel-pick button[aria-checked="true"] span { color: color-mix(in srgb, var(--fc) 80%, var(--text)); }
+.feelrows { display: flex; flex-direction: column; gap: 10px; }
+.feelrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: center; }
+.feelbar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: var(--bg-soft); min-width: 120px; }
+.feelbar .fb { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; }
+.feelbar .fb-cold { background: var(--cold2); } .feelbar .fb-ok { background: var(--ok); } .feelbar .fb-hot { background: var(--hot2); }
+.feelbar.empty { align-items: center; justify-content: center; font-size: 11px; color: var(--text-3); }
+td.feelcell { min-width: 150px; }
+td.feelcell .feelbar { height: 20px; }
+.dots-feel { margin-left: 6px; font-size: 13px; letter-spacing: 1px; }
+@media (max-width: 520px) { .feelrow { grid-template-columns: 82px minmax(0, 1fr); gap: 8px; } .feel-txt { display: none; } }

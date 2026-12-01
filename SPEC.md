@@ -68,6 +68,7 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 | Szobák (termosztátok) száma | választó, 1–4 | igen | 1 szobás = nappali; 2 szobás = nappali + 1. szoba; 3 szobás = nappali + 1–2. szoba; 4 szobás = nappali + 1–3. szoba. A helyiségek neve rögzített, nem kell megadni. |
 | Szobánként: beállított hőmérséklet | °C, 0,5-ös lépték, 10–30 | igen | +/− gombokkal is állítható (mobilon kényelmes). |
 | Szobánként: tényleges hőmérséklet | °C, 0,1-es lépték, 5–35 | igen | |
+| Szobánként: **hőérzet** | 3 gomb: 🥶 Hidegebb / 🙂 Pont jó / 🥵 Melegebb | igen | A számok mellett a lakó saját érzete is fontos. |
 | Mérés időpontja | dátum + idő | igen | Alapértelmezés: most. |
 
 - A delta minden szoba mellett **azonnal** megjelenik, színkóddal és rövid szöveggel („2,5 °C-kal hidegebb”).
@@ -149,6 +150,14 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
   | 0,5 < Δ < 1,5 | narancs |
   | Δ ≥ 1,5 | piros (túlfűtött) |
 
+
+### 4.6 Hőérzet
+
+- Szobánként kötelező: **Hidegebb / Pont jó / Melegebb** (adatbázisban −1 / 0 / 1).
+- Megjelenik: a lakás szobatáblájában, a Lista celláiban (emoji), a lakáskártyákon.
+- Összesítő: **„Hidegnek érzik”** KPI; **Hőérzet fekvésenként** (100%-os sávok); **Érzet és mérés** – átlagos Δ
+  érzet-csoportonként (igazolja-e a mérés az érzetet).
+- Fekvésenként: hőérzet helyiségenként. Szobaszám szerint: hőérzet-sáv minden sorban.
 
 ### 4.6 Megosztás QR-kóddal
 

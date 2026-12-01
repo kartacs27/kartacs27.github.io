@@ -58,6 +58,9 @@ create table if not exists public.rooms (
 
 create index if not exists rooms_apartment_id_idx on public.rooms(apartment_id);
 
+-- Hőérzet szobánként: -1 = hidegebb, 0 = pont jó, 1 = melegebb
+alter table public.rooms add column if not exists feeling smallint check (feeling in (-1, 0, 1));
+
 -- Helyreállító kódok: kliensről nem elérhető séma, csak hash-t tárolunk.
 create table if not exists private.recovery_codes (
   user_id          uuid primary key references auth.users(id) on delete cascade,
@@ -88,7 +91,7 @@ revoke all on public.apartments, public.rooms from anon, authenticated;
 -- Az owner_id oszlop nem olvasható kliensről.
 grant select (id, apartment_no, first_name, orientation, floor, measured_at, created_at, updated_at)
   on public.apartments to anon, authenticated;
-grant select (id, apartment_id, position, label, set_temp, actual_temp, delta)
+grant select (id, apartment_id, position, label, set_temp, actual_temp, delta, feeling)
   on public.rooms to anon, authenticated;
 
 -- ---------------------------------------------------------------------
@@ -196,7 +199,7 @@ grant execute on function public.reset_password_with_code(text, text, text) to a
 -- ---------------------------------------------------------------------
 -- RPC: saját lakás adatainak mentése (létrehozás vagy felülírás)
 -- p = { first_name, orientation, measured_at,   (az emelet a lakásszámból jön)
---       rooms: [{ set_temp, actual_temp }, ...] }   (1. = nappali, utána 1..3. szoba)
+--       rooms: [{ set_temp, actual_temp, feeling }, ...] }   (1. = nappali, utána 1..3. szoba)
 -- ---------------------------------------------------------------------
 
 create or replace function public.save_my_apartment(p jsonb)
@@ -247,9 +250,10 @@ begin
 
   for r in select value from jsonb_array_elements(p -> 'rooms') loop
     i := i + 1;
-    insert into public.rooms (apartment_id, position, label, set_temp, actual_temp)
+    insert into public.rooms (apartment_id, position, label, set_temp, actual_temp, feeling)
     values (v_id, i, case when i = 1 then 'Nappali' else (i - 1) || '. szoba' end,
-            (r ->> 'set_temp')::numeric, (r ->> 'actual_temp')::numeric);
+            (r ->> 'set_temp')::numeric, (r ->> 'actual_temp')::numeric,
+            nullif(r ->> 'feeling', '')::smallint);
   end loop;
 
   return v_id;
