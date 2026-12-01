@@ -642,8 +642,7 @@ function viewOverview() {
       ${(() => { const fs = feelStats(apts.flatMap(a => a.rooms)); const pct = v => (v == null ? '–' : nf0.format(v * 100) + '%');
         return kpi('Hidegnek érzik', `${countSpan(fs.n ? fs.share(-1) * 100 : null)}<small>%</small>`,
           `a szobák ennyi százalékát jelölték a lakók „hidegebb”-nek
-          <ul class="feel-kpi">${FEEL_ORDER.map(f => `<li><span>${FEEL[f].emoji} ${FEEL[f].label}</span><b>${fs.n ? pct(fs.share(f)) : '–'}</b></li>`).join('')}
-          <li class="fk-measure" title="A szobák ennyi százalékában a mért hőmérséklet több mint 1 °C-kal alacsonyabb a beállítottnál."><span>🌡️ Mérés szerint hideg (<li class="fk-measure"><span>🌡️ Mérve 1 °C-nál hidegebb</span>gt;1 °C)</span><b>${pct(s.coldShare)}</b></li></ul>`, 'var(--cold2)'); })()}
+          <ul class="feel-kpi">${FEEL_ORDER.map(f => `<li><span>${FEEL[f].emoji} ${FEEL[f].label}</span><b>${fs.n ? pct(fs.share(f)) : '–'}</b></li>`).join('')}</ul>`, 'var(--cold2)'); })()}
     </div>
     <div class="grid-2">
       <div class="card compass"><div class="card-head"><div><h2>Az épület oldalai</h2><p>Átlagos Δ fekvésenként – kattints egy oldalra a részletekért.</p></div>${basis(apts)}</div>${compassSvg(byOri)}</div>
