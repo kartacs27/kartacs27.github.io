@@ -449,6 +449,17 @@ function floorCounts(apts) {
   }).join('')}</ul>`;
 }
 
+// Átlagos Δ emeletenként (a Házátlag KPI-kártyába): kis kétirányú sáv 0 körül
+function floorDeltas(apts) {
+  const floors = [...new Set(apts.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x);
+  const rows = floors.map(f => ({ f, d: statsFor(apts.filter(a => a.floor === f)).delta })).filter(r => r.d != null);
+  const ext = Math.max(1, ...rows.map(r => Math.abs(r.d)));
+  return `<ul class="floor-count floor-delta">${rows.map(({ f, d }) => {
+    const w = Math.abs(d) / ext * 50;
+    return `<li><span class="fc-l">${floorLabel(f)}</span><span class="fd-bar"><i class="lvl-${deltaLevel(d)}" style="${d < 0 ? 'right:50%' : 'left:50%'};width:${w}%"></i></span><b class="text-lvl lvl-${deltaLevel(d)}">${fmtD(d)}</b></li>`;
+  }).join('')}</ul>`;
+}
+
 // Fekvések sorrendje a leghidegebbtől (a KPI-kártyába)
 function oriRanking(byOri) {
   const list = ORI_ORDER.filter(o => byOri[o].delta != null).sort((a, b) => byOri[a].delta - byOri[b].delta);
@@ -637,7 +648,7 @@ function viewOverview() {
     ${apts.length ? `
     <div class="grid-kpi">
       ${kpi('Kitöltött lakások', countSpan(s.apts), `${s.rooms} termosztát${floorCounts(apts)}`, 'var(--accent)')}
-      ${kpi('Házátlag Δ', `<span class="text-lvl lvl-${deltaLevel(s.delta)}">${countSpan(s.delta, 1, true)}<small>°C</small></span>`, deltaSentence(s.delta), `var(--${deltaLevel(s.delta)})`)}
+      ${kpi('Házátlag Δ', `<span class="text-lvl lvl-${deltaLevel(s.delta)}">${countSpan(s.delta, 1, true)}<small>°C</small></span>`, deltaSentence(s.delta) + floorDeltas(apts), `var(--${deltaLevel(s.delta)})`)}
       ${kpi('Leghidegebb fekvés', coldest ? `<span style="color:var(--ori-${coldest})">${ORI[coldest].name}</span>` : '–', coldest ? `${fmtD(byOri[coldest].delta)} °C · ${ORI[coldest].street}${oriRanking(byOri)}` : '', coldest ? `var(--ori-${coldest})` : '')}
       ${(() => { const fs = feelStats(apts.flatMap(a => a.rooms)); const pct = v => (v == null ? '–' : nf0.format(v * 100) + '%');
         return kpi('Hidegnek érzik', `${countSpan(fs.n ? fs.share(-1) * 100 : null)}<small>%</small>`,
