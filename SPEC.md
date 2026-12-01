@@ -179,8 +179,8 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
 ## 6. Mérési útmutató (a rögzítő oldalon, lenyitható)
 
 - A termosztát legalább 2 órája (éjszaka óta) ugyanarra az értékre legyen állítva.
-- A hőmérőt a szoba közepén, kb. 1 m magasan helyezd el, ablaktól, radiátortól és közvetlen napfénytől távol.
-- A termosztát saját kijelzőjén mutatott értéket **ne** használd tényleges hőmérsékletként.
+- Tényleges hőmérséklet: a termosztát által mért (kijelzett) érték, vagy egy szobahőmérő értéke.
+- Szobahőmérőnél: ne közvetlenül radiátor mellett vagy napon, és pár perc várakozás leolvasás előtt.
 
 ## 7. Nem funkcionális követelmények
 

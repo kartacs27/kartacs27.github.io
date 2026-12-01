@@ -916,7 +916,7 @@ function viewEdit() {
   draft = makeDraft();
   return `<form class="stack fade-in" id="edit-form" novalidate>
     <div class="hero"><div><div class="eyebrow">${draft.existing ? 'Módosítás / újramérés' : 'Új rögzítés'}</div><h1>Lakás ${esc(state.me)}</h1>
-      <p class="lead">Add meg a lakásod adatait, majd szobánként a termosztáton beállított és a hőmérővel mért értéket.</p></div></div>
+      <p class="lead">Add meg a lakásod adatait, majd szobánként a termosztáton beállított és a ténylegesen mért hőmérsékletet.</p></div></div>
     ${measureTip()}
     <div class="card stack">
       <h2>A lakás</h2>
@@ -933,7 +933,7 @@ function viewEdit() {
         <span class="hint">1 szobás: csak nappali · 2 szobás: nappali + 1 szoba · 3 szobás: nappali + 2 szoba · 4 szobás: nappali + 3 szoba</span>
         <div class="seg" id="room-count">${[1, 2, 3, 4].map(n => `<button type="button" data-n="${n}" aria-pressed="${draft.rooms.length === n}">${n}</button>`).join('')}</div></div>
     </div>
-    <div class="card stack"><div class="card-head" style="margin:0"><div><h2>Szobák és termosztátok</h2><p>Beállított: a termosztáton. Tényleges: hőmérővel a szoba közepén, kb. 1 m magasan.</p></div></div>
+    <div class="card stack"><div class="card-head" style="margin:0"><div><h2>Szobák és termosztátok</h2><p>Beállított: amire a termosztát be van állítva. Tényleges: amit a termosztát mér és kijelez, vagy amit egy szobahőmérő mutat.</p></div></div>
       <div class="rooms-grid" id="rooms"></div></div>
     <div class="card stack">
       <div class="field"><label for="f-time">Mérés időpontja <span class="req">*</span></label><input class="input" id="f-time" type="datetime-local" value="${draft.measured_at}" required></div>
@@ -941,8 +941,8 @@ function viewEdit() {
         <ul style="margin:8px 0 0;padding-left:18px">
           <li>A termosztát legalább 2 napja ugyanarra az értékre legyen beállítva.</li>
           <li>Ha teheted, a reggeli órákban mérj, amikor még nem süt be a nap.</li>
-          <li>A hőmérőt a szoba közepére, kb. 1 m magasra tedd, ablaktól, radiátortól és napfénytől távol, és várj 10 percet.</li>
-          <li>A termosztát saját kijelzőjén mutatott értéket ne használd tényleges hőmérsékletként.</li></ul></details>
+          <li>Tényleges hőmérsékletnek a termosztát által mért (kijelzett) értéket vagy egy szobahőmérő értékét add meg.</li>
+          <li>Ha szobahőmérőt használsz, ne tedd közvetlenül radiátor mellé vagy napra, és várj pár percet, mielőtt leolvasod.</li></ul></details>
     </div>
     <div id="form-error" class="error-text" role="alert"></div>
     <div class="savebar"><div class="sum" id="save-sum"></div>
