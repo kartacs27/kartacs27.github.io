@@ -439,6 +439,13 @@ const countSpan = (v, dec = 0, signed = false) =>
 // ---------------------------------------------------------------------
 // Diagramok
 // ---------------------------------------------------------------------
+// Fekvések sorrendje a leghidegebbtől (a KPI-kártyába)
+function oriRanking(byOri) {
+  const list = ORI_ORDER.filter(o => byOri[o].delta != null).sort((a, b) => byOri[a].delta - byOri[b].delta);
+  return `<ol class="ori-rank">${list.map((o, i) => `<li><a href="#/fekves/${ORI[o].slug}"><span class="r-n">${i + 1}.</span><span class="ori-dot" style="--c:var(--ori-${o})"></span><span class="r-name">${ORI[o].name}</span>
+    <b class="text-lvl lvl-${deltaLevel(byOri[o].delta)}">${fmtD(byOri[o].delta)} °C</b><span class="r-c">${byOri[o].apts} lakás</span></a></li>`).join('')}</ol>`;
+}
+
 function kpi(label, valueHtml, sub, tint) {
   return `<div class="card kpi" style="--kpi-tint:${tint || 'transparent'}"><div class="k-label">${label}</div><div class="k-value">${valueHtml}</div><div class="k-sub">${sub || ''}</div></div>`;
 }
@@ -621,7 +628,7 @@ function viewOverview() {
     <div class="grid-kpi">
       ${kpi('Kitöltött lakások', countSpan(s.apts), `${s.rooms} termosztát`, 'var(--accent)')}
       ${kpi('Házátlag Δ', `<span class="text-lvl lvl-${deltaLevel(s.delta)}">${countSpan(s.delta, 1, true)}<small>°C</small></span>`, deltaSentence(s.delta), `var(--${deltaLevel(s.delta)})`)}
-      ${kpi('Leghidegebb fekvés', coldest ? `<span style="color:var(--ori-${coldest})">${ORI[coldest].name}</span>` : '–', coldest ? `${fmtD(byOri[coldest].delta)} °C · ${ORI[coldest].street}` : '', coldest ? `var(--ori-${coldest})` : '')}
+      ${kpi('Leghidegebb fekvés', coldest ? `<span style="color:var(--ori-${coldest})">${ORI[coldest].name}</span>` : '–', coldest ? `${fmtD(byOri[coldest].delta)} °C · ${ORI[coldest].street}${oriRanking(byOri)}` : '', coldest ? `var(--ori-${coldest})` : '')}
       ${(() => { const fs = feelStats(apts.flatMap(a => a.rooms)); return kpi('Hidegnek érzik', `${countSpan(fs.n ? fs.share(-1) * 100 : null)}<small>%</small>`, `a szobák ${s.coldShare != null ? nf0.format(s.coldShare * 100) : '–'}%-a mérve is 1 °C-nál hidegebb`, 'var(--cold2)'); })()}
     </div>
     <div class="grid-2">

@@ -593,3 +593,11 @@ td.feelcell .feelbar { height: 20px; }
 .compass .t-court { font-size: 11px; fill: var(--text-3); font-weight: 600; font-style: italic; }
 .compass path.band { fill: none; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
 .compass .side:focus-visible path.band { stroke-width: 17; }
+.ori-rank { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); display: grid; gap: 3px; }
+.ori-rank a { display: grid; grid-template-columns: 18px 10px 1fr auto auto; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-size: 12.5px; border-radius: 6px; padding: 1px 2px; }
+.ori-rank a:hover { background: var(--bg-soft); }
+.ori-rank .r-n { color: var(--text-3); font-weight: 700; }
+.ori-rank .r-name { color: var(--text); font-weight: 600; }
+.ori-rank .r-c { color: var(--text-3); font-size: 11px; min-width: 44px; text-align: right; }
+.ori-rank b { white-space: nowrap; }
+@media (max-width: 700px) { .ori-rank .r-c { display: none; } .ori-rank a { grid-template-columns: 16px 10px 1fr auto; gap: 5px; } }
