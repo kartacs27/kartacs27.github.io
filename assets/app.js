@@ -463,7 +463,7 @@ function divergingBars(items, { emptyText = 'Még nincs elég adat.' } = {}) {
 }
 
 function compassSvg(byOri) {
-  // A ház L alakú alaprajza (Kartács u. 27), utcák szerint tájolva: fent a Kartács utca.
+  // A ház T alakú alaprajza (Kartács u. 27), utcák szerint tájolva: fent a Kartács utca, a T szára a Hungária felé.
   // A valódi észak balra fent van (a ház kb. 45°-kal elforgatott), ezt a kis iránytű mutatja.
   const side = (o, bands, textPos) => {
     const s = byOri[o];
@@ -474,22 +474,21 @@ function compassSvg(byOri) {
       <tspan class="t-val" x="${textPos[0]}" dy="24" style="fill:color-mix(in srgb, var(--lvl) 80%, var(--text))" >${s.delta == null ? '–' : fmtD(s.delta) + ' °C'}</tspan>
       <tspan class="t-n" x="${textPos[0]}" dy="17">${s.apts} lakás · ${s.rooms} szoba</tspan></text></g>`;
   };
-  const L = 'M180 110 H410 V180 H250 V400 H180 Z';
-  return `<svg viewBox="0 0 580 480" role="img" aria-label="A ház L alakú alaprajza felülnézetből, oldalanként az átlagos eltéréssel">
+  const L = 'M150 110 H440 V180 H330 V400 H260 V180 H150 Z';
+  return `<svg viewBox="0 0 580 480" role="img" aria-label="A ház T alakú alaprajza felülnézetből, oldalanként az átlagos eltéréssel">
     <defs><pattern id="win" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="5" y="5" width="9" height="9" rx="2" fill="var(--border-strong)" opacity=".45"/></pattern>
       <clipPath id="lclip"><path d="${L}"/></clipPath></defs>
     <path class="building" d="${L}" stroke-linejoin="round"/>
-    <rect x="180" y="110" width="230" height="290" fill="url(#win)" clip-path="url(#lclip)"/>
-    <text class="t-court" x="335" y="300" text-anchor="middle">udvar / kert</text>
-    <g transform="translate(335 245)"><g transform="rotate(-45)"><circle r="20" fill="var(--bg-elev)" stroke="var(--border-strong)"/>
+    <rect x="150" y="110" width="290" height="290" fill="url(#win)" clip-path="url(#lclip)"/>
+    <g transform="translate(500 400)"><g transform="rotate(-45)"><circle r="20" fill="var(--bg-elev)" stroke="var(--border-strong)"/>
       <path d="M0 -14 L5.5 4 L0 0 L-5.5 4 Z" fill="var(--hot2)"/><path d="M0 14 L5.5 -4 L0 0 L-5.5 -4 Z" fill="var(--text-3)"/>
       <text y="-25" text-anchor="middle" transform="rotate(45 0 -25)" style="font-size:11px;font-weight:800;fill:var(--text-3)">É</text></g></g>
-    ${side('N', [[180, 94, 230, 12]], [295, 38])}
-    ${side('W', [[164, 110, 12, 290]], [82, 240])}
-    ${side('E', [[414, 110, 12, 70], [254, 196, 12, 204]], [500, 130])}
-    ${side('S', [[180, 404, 70, 12], [270, 184, 140, 12]], [215, 438])}
+    ${side('N', [[150, 94, 290, 12]], [295, 38])}
+    ${side('W', [[134, 110, 12, 70], [244, 196, 12, 204]], [140, 270])}
+    ${side('E', [[444, 110, 12, 70], [334, 196, 12, 204]], [450, 270])}
+    ${side('S', [[260, 404, 70, 12], [150, 184, 90, 12], [350, 184, 90, 12]], [295, 438])}
   </svg>
-  <p class="muted small" style="text-align:center;margin-top:4px">A ház L alakú alaprajza, fent a Kartács utca. A kis iránytű a valódi északot mutatja.</p>`;
+  <p class="muted small" style="text-align:center;margin-top:4px">A ház T alakú alaprajza, fent a Kartács utca. A kis iránytű a valódi északot mutatja.</p>`;
 }
 
 function heatCell(list, extraCls = '') {
