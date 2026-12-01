@@ -562,3 +562,15 @@ td.feelcell { min-width: 150px; }
 td.feelcell .feelbar { height: 20px; }
 .dots-feel { margin-left: 6px; font-size: 13px; letter-spacing: 1px; }
 @media (max-width: 520px) { .feelrow { grid-template-columns: 82px minmax(0, 1fr); gap: 8px; } .feel-txt { display: none; } }
+
+/* Adatvédelem */
+.btn-danger { background: transparent; border-color: #d64545; color: #d64545; }
+.btn-danger:hover { background: #d64545; color: #fff; }
+.privacy-box { background: var(--bg-soft); border-radius: 12px; padding: 12px 14px; font-size: .9rem; line-height: 1.45; }
+.privacy-box ul { margin: 6px 0 8px; padding-left: 18px; }
+.privacy-box li { margin: 3px 0; }
+.check a, .footer a { color: var(--accent); }
+.prose { max-width: 760px; margin: 0 auto; line-height: 1.6; }
+.prose h2 { font-size: 1.1rem; margin: 18px 0 4px; }
+.prose ul { padding-left: 20px; }
+.prose li { margin: 4px 0; }

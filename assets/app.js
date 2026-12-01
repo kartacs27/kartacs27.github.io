@@ -173,6 +173,9 @@ async function supabaseBackend() {
       });
     },
     async changePassword(pw) { return wrap(async () => { must(await sb.auth.updateUser({ password: pw })); }); },
+    async deleteMe() {
+      return wrap(async () => { must(await sb.rpc('delete_my_account')); await sb.auth.signOut({ scope: 'local' }); });
+    },
   };
 }
 
@@ -265,6 +268,10 @@ function demoBackend() {
       u.pw = pw; u.code = code(); write(); return u.code;
     },
     async changePassword(pw) { await delay(); db.users[db.session].pw = pw; write(); },
+    async deleteMe() {
+      await delay(); const no = db.session;
+      delete db.users[no]; db.apts = db.apts.filter(a => a.apartment_no !== no); db.session = null; write();
+    },
   };
 }
 
@@ -562,6 +569,13 @@ function aptItem(a, open = false) {
 
 // ---------------------------------------------------------------------
 // Nézetek
+// Lakás rögzítése gomb: minden nézetben, amíg a látogatónak nincs rögzített lakása
+function recordCta(size = '') {
+  if (!state.me) return `<a class="btn btn-primary ${size}" href="#/regisztracio">＋ Rögzítsd a lakásod</a>`;
+  if (!myApt()) return `<a class="btn btn-primary ${size}" href="#/szerkesztes">＋ Add meg a lakásod adatait</a>`;
+  return `<a class="btn ${size}" href="#/szerkesztes">✏️ Saját adataim módosítása</a>`;
+}
+
 // ---------------------------------------------------------------------
 function viewOverview() {
   const apts = visibleApts();
@@ -646,7 +660,7 @@ function viewOrientation(o) {
   return `<div class="stack fade-in" style="--c:var(--ori-${o.key})">
     <div class="hero"><div><div class="eyebrow"><span class="ori-dot" style="--c:var(--ori-${o.key})"></span>Fekvés</div>
       <h1>${o.name} lakások</h1><p class="lead">${o.street} néző lakások. ${inO.length ? `A lakások emelet szerint, fentről lefelé.` : ''}</p></div>
-      <div class="toolbar">${s.delta != null ? pill(s.delta, 'lg') : ''}</div></div>
+      <div class="toolbar">${s.delta != null ? pill(s.delta, 'lg') : ''}${inO.length ? recordCta() : ''}</div></div>
     <div class="toolbar" style="justify-content:flex-end">${legendHtml()}</div>
     ${inO.length ? `
     <div class="grid-kpi">
@@ -732,7 +746,8 @@ function viewRoomCounts(o) {
   }).join('');
   return `<div class="stack fade-in">
     <div class="hero"><div><div class="eyebrow">Szobaszám szerint</div><h1>1, 2, 3 és 4 szobás lakások</h1>
-      <p class="lead">Lakásméretenként a beállított és a tényleges hőmérséklet, helyiségenkénti bontásban: nappali, 1. szoba, 2. szoba, 3. szoba.</p></div></div>
+      <p class="lead">Lakásméretenként a beállított és a tényleges hőmérséklet, helyiségenkénti bontásban: nappali, 1. szoba, 2. szoba, 3. szoba.</p></div>
+      <div class="toolbar">${recordCta()}</div></div>
     <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/szobaszam', o)}</div>
     ${!o && apts.length ? `<div class="card"><div class="card-head"><div><h2>Összesítő fekvésenként</h2><p>Minden lakás, helyiségenkénti átlagos Δ-val (°C)</p></div></div>${oriSummaryTable(apts, MAX_ROOMS)}</div>` : ''}
     ${cards}</div>`;
@@ -776,7 +791,8 @@ function viewList(o) {
   }).join('') + (o ? '' : totalRow('Mindösszesen', apts, 'total'));
   return `<div class="stack fade-in">
     <div class="hero"><div><div class="eyebrow">Lista</div><h1>Minden lakás egy táblázatban</h1>
-      <p class="lead">Sorrend: fekvés, azon belül szobaszám, majd lakásszám. Szobánként: beállított → tényleges (°C) és az eltérés. Minden fekvés végén összesítő sor (átlagok).</p></div></div>
+      <p class="lead">Sorrend: fekvés, azon belül szobaszám, majd lakásszám. Szobánként: beállított → tényleges (°C) és az eltérés. Minden fekvés végén összesítő sor (átlagok).</p></div>
+      <div class="toolbar">${recordCta()}</div></div>
     <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/lista', o)}</div>
     <div class="card">${apts.length ? `<div class="table-wrap"><table class="data list-table"><thead><tr>
       <th class="num">Szoba&shy;szám</th><th>Lakás</th><th>Név</th><th class="num">Emelet</th>
@@ -825,11 +841,15 @@ function accountCard() {
   return `<div class="card"><div class="card-head"><div><h2>Fiók</h2><p>Bejelentkezve: <b>${esc(state.me)}</b></p></div></div>
     <div class="toolbar"><button class="btn btn-sm" id="btn-pw">🔒 Jelszó módosítása</button>
     <button class="btn btn-sm" id="btn-code">🔑 Új helyreállító kód</button>
-    <button class="btn btn-sm btn-ghost" id="btn-logout">Kilépés</button></div></div>`;
+    <button class="btn btn-sm btn-ghost" id="btn-logout">Kilépés</button>
+    <button class="btn btn-sm btn-danger" id="btn-delete">🗑️ Adataim törlése</button></div></div>`;
 }
 
 // ------------------------------ Szerkesztés ------------------------------
 let draft = null;
+// Hőmérsékletek fél fokos lépésekben
+const half = v => Math.round(v * 2) / 2;
+const stepHalf = (v, d) => d > 0 ? Math.floor(v * 2 + 1e-6) / 2 + d : Math.ceil(v * 2 - 1e-6) / 2 + d;
 function makeDraft() {
   const a = myApt();
   if (a) {
@@ -890,8 +910,8 @@ function roomCardHtml(r, i) {
         <div class="stepper"><button type="button" data-step="-0.5" aria-label="csökkentés">−</button>
         <input data-k="set_temp" inputmode="decimal" value="${nf1.format(set)}" aria-label="${roomName(i + 1)} beállított hőmérséklet"><button type="button" data-step="0.5" aria-label="növelés">+</button></div></div>
       <div class="field"><span class="label">Tényleges °C</span>
-        <div class="stepper"><button type="button" data-astep="-0.1" aria-label="csökkentés">−</button>
-        <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="19,8" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.1" aria-label="növelés">+</button></div></div>
+        <div class="stepper"><button type="button" data-astep="-0.5" aria-label="csökkentés">−</button>
+        <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="19,5" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.5" aria-label="növelés">+</button></div></div>
     </div>
     <div class="rc-delta lvl-${deltaLevel(d)}" data-delta><span>${d == null ? 'Add meg a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b></div>
     <div class="field"><span class="label">Hőérzet – milyennek érzed ezt a szobát?</span>
@@ -938,14 +958,14 @@ function mountEdit(root) {
     }
     const step = e.target.closest('[data-step]');
     if (step) {
-      r.set_temp = clamp(round1(Number(r.set_temp) + Number(step.dataset.step)), 10, 30);
+      r.set_temp = clamp(stepHalf(Number(r.set_temp), Number(step.dataset.step)), 10, 30);
       $('[data-k="set_temp"]', card).value = nf1.format(r.set_temp); updateDelta(i); return;
     }
     const astep = e.target.closest('[data-astep]');
     if (astep) {
       const cur = parseNum(r.actual_temp);
       const base = Number.isFinite(cur) ? cur : Number(r.set_temp);
-      r.actual_temp = nf1.format(clamp(round1(base + Number(astep.dataset.astep)), 5, 35));
+      r.actual_temp = nf1.format(clamp(stepHalf(base, Number(astep.dataset.astep)), 5, 35));
       $('[data-k="actual_temp"]', card).value = r.actual_temp; updateDelta(i);
     }
   });
@@ -953,12 +973,16 @@ function mountEdit(root) {
     const card = e.target.closest('.room-card'); if (!card) return;
     const i = Number(card.dataset.i), k = e.target.dataset.k;
     if (k === 'actual_temp') { draft.rooms[i].actual_temp = e.target.value; updateDelta(i); }
-    if (k === 'set_temp') { const v = parseNum(e.target.value); if (Number.isFinite(v)) { draft.rooms[i].set_temp = v; updateDelta(i); } }
+    if (k === 'set_temp') { const v = parseNum(e.target.value); if (Number.isFinite(v)) { draft.rooms[i].set_temp = half(v); updateDelta(i); } }
   });
+  // beírt érték: kerekítés fél fokra, amikor elhagyja a mezőt
   roomsEl.addEventListener('change', e => {
-    if (e.target.dataset.k === 'set_temp') {
-      const i = Number(e.target.closest('.room-card').dataset.i);
-      e.target.value = nf1.format(draft.rooms[i].set_temp);
+    const k = e.target.dataset.k; if (!k) return;
+    const i = Number(e.target.closest('.room-card').dataset.i);
+    if (k === 'set_temp') e.target.value = nf1.format(draft.rooms[i].set_temp);
+    if (k === 'actual_temp') {
+      const v = parseNum(e.target.value);
+      if (Number.isFinite(v)) { draft.rooms[i].actual_temp = e.target.value = nf1.format(half(v)); updateDelta(i); }
     }
   });
 
@@ -976,7 +1000,7 @@ function mountEdit(root) {
       if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${roomName(i + 1)}: a beállított érték 10 és 30 °C között legyen.`);
       if (!Number.isFinite(act) || act < 5 || act > 35) problems.push(`${roomName(i + 1)}: add meg a mért értéket (5–35 °C).`);
       if (r.feeling == null) problems.push(`${roomName(i + 1)}: válaszd ki a hőérzetet (hidegebb / pont jó / melegebb).`);
-      return { label: roomName(i + 1), set_temp: round1(set), actual_temp: round1(act), feeling: r.feeling };
+      return { label: roomName(i + 1), set_temp: half(set), actual_temp: half(act), feeling: r.feeling };
     });
     const t = timeVal ? new Date(timeVal) : null;
     if (!t || Number.isNaN(t.getTime())) problems.push('Add meg a mérés időpontját.');
@@ -1020,11 +1044,46 @@ function viewRegister() {
         <span class="hint">Csak a fekvés szerinti lakáslistákban jelenik meg.</span></div>
       <div class="field"><label for="r-pw">Jelszó</label><input class="input" id="r-pw" type="password" autocomplete="new-password" minlength="6" required><span class="hint">Legalább 6 karakter.</span></div>
       <div class="field"><label for="r-pw2">Jelszó még egyszer</label><input class="input" id="r-pw2" type="password" autocomplete="new-password" minlength="6" required></div>
-      <label class="check"><input type="checkbox" id="r-ok"> Tudomásul veszem, hogy a lakásszámom és a mért adataim – a fekvés szerinti listákban a keresztnevem is – láthatók mindenki számára, aki ismeri az oldal linkjét.</label>
+      <div class="privacy-box"><b>🔒 Adatvédelem röviden</b>
+        <ul><li>Az adatokat <b>kizárólag ehhez a fűtés-felméréshez</b> használjuk: a ház fűtésének kiértékeléséhez, a közös képviselővel és a fűtésszerelővel való egyeztetéshez.</li>
+        <li>Nem adjuk el, nem adjuk tovább reklám- vagy egyéb célra, és nem kapcsoljuk össze más adatokkal.</li>
+        <li>Bármikor módosíthatod vagy <b>egy kattintással törölheted</b> az adataidat (Saját lakásom → Adataim törlése).</li>
+        <li>A felmérés lezárása után az összes adat törlődik (${esc(CFG.retention || 'legkésőbb a fűtési szezon végén')}).</li></ul>
+        <a href="#/adatkezeles" target="_blank">Teljes adatkezelési tájékoztató →</a></div>
+      <label class="check"><input type="checkbox" id="r-ok"><span>Elolvastam az <a href="#/adatkezeles" target="_blank">adatkezelési tájékoztatót</a>, és hozzájárulok, hogy a lakásszámom és a mért adataim – a fekvés szerinti listákban a keresztnevem is – a felmérés céljára tárolva legyenek, és láthatók legyenek mindenki számára, aki ismeri az oldal linkjét.</span></label>
       <div class="error-text" id="r-err" role="alert"></div>
       <button class="btn btn-primary btn-lg btn-block" type="submit">Regisztráció</button>
       <div class="auth-links"><a href="#/belepes">Már regisztráltam – belépés</a></div>
     </form></div>`;
+}
+function viewPrivacy() {
+  const org = esc(CFG.organizer || 'a felmérés szervezője');
+  return `<div class="stack fade-in"><div class="card prose">
+    <div class="eyebrow">Adatvédelem</div><h1>Adatkezelési tájékoztató</h1>
+    <p class="lead">Röviden: az adatokat csak a ház fűtésének felméréséhez használjuk, senkinek nem adjuk tovább, és a felmérés végén töröljük.</p>
+    <h2>Ki kezeli az adatokat?</h2>
+    <p>A felmérést a társasház lakóinak kezdeményezésére ${org} szervezi, önkéntes alapon, nem üzleti céllal. Kérdéssel, kéréssel hozzá fordulhatsz.</p>
+    <h2>Milyen adatokat gyűjtünk?</h2>
+    <ul><li><b>lakásszám</b> (ebből az emelet), ez az azonosítód;</li><li><b>keresztnév</b>, amit megadsz (becenév is lehet);</li>
+      <li><b>fekvés</b>, <b>szobaszám</b>, szobánként a <b>beállított</b> és a <b>mért hőmérséklet</b>, a <b>hőérzet</b> és a mérés időpontja;</li>
+      <li>a <b>jelszavad</b>, csak titkosított (hash-elt) formában. Ezt mi sem látjuk.</li></ul>
+    <p>E-mail-címet, telefonszámot, teljes nevet nem kérünk. A lakásszám és a keresztnév a házon belül azonosíthatóvá tehet, ezért kezeljük személyes adatként.</p>
+    <h2>Mire használjuk?</h2>
+    <p>Kizárólag arra, hogy kiderüljön, mely fekvésű, emeletű és méretű lakásokban tér el a tényleges hőmérséklet a beállítottól, és ezt az összesítést a lakóközösség, a közös képviselő és a fűtésszerelő elé tárjuk. Nem használjuk reklámra, nem adjuk el, nem adjuk át harmadik félnek, és nem kapcsoljuk össze más adatokkal. Fűtési díjak elszámolására vagy bárki elleni eljárásra sem használjuk.</p>
+    <h2>Jogalap</h2>
+    <p>A te önkéntes hozzájárulásod (GDPR 6. cikk (1) a)), amelyet a regisztrációkor adsz meg. A hozzájárulást bármikor visszavonhatod az adataid törlésével. A visszavonás nem érinti a korábbi kezelés jogszerűségét.</p>
+    <h2>Ki látja?</h2>
+    <p>A dashboardot és a listákat bárki láthatja, aki ismeri az oldal linkjét (a link a lakóknak szól, keresőkben nem jelenik meg). Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév csak a fekvés szerinti lakáslistákban jelenik meg.</p>
+    <h2>Hol tároljuk?</h2>
+    <p>Az adatbázis a Supabase szolgáltatásnál, <b>az Európai Unióban (Írország)</b> található. Az oldalt a GitHub Pages szolgálja ki, amely az adatokat nem tárolja. Az oldal nem használ sütiket vagy követőkódot. A belépés a böngésződ helyi tárhelyén marad meg.</p>
+    <h2>Meddig őrizzük?</h2>
+    <p>A felmérés lezárásáig, ${esc(CFG.retention || 'legkésőbb a fűtési szezon végéig')}. Utána az összes adatot töröljük. Az összesített, név és lakásszám nélküli eredmények (pl. „az északi lakások átlagosan 1,2 °C-kal hidegebbek”) megmaradhatnak.</p>
+    <h2>Milyen jogaid vannak?</h2>
+    <ul><li><b>Hozzáférés, helyesbítés:</b> a Saját lakásom oldalon bármikor megnézheted és módosíthatod az adataidat.</li>
+      <li><b>Törlés:</b> a Saját lakásom → <b>Adataim törlése</b> gombbal azonnal, véglegesen törölheted az összes adatodat. Ha nem tudsz belépni, kérd a szervezőtől.</li>
+      <li><b>Panasz:</b> a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (NAIH, naih.hu).</li></ul>
+    <div class="toolbar" style="margin-top:12px"><a class="btn" href="javascript:history.back()">← Vissza</a>${recordCta()}</div>
+  </div></div>`;
 }
 function viewForgot() {
   return `<div class="auth-wrap fade-in">
@@ -1122,6 +1181,23 @@ function mountAccountButtons(root) {
   };
   const out = $('#btn-logout', root);
   if (out) out.onclick = logout;
+  const del = $('#btn-delete', root);
+  if (del) del.onclick = () => openDialog(`<h2>🗑️ Adataim törlése</h2>
+      <p class="muted">Véglegesen törlődik a regisztrációd (lakás <b>${esc(state.me)}</b>), a keresztneved és az összes mért adatod. Ez nem vonható vissza; később újra regisztrálhatsz.</p>
+      <div class="field"><label for="del-no">A megerősítéshez írd be a lakásszámod</label><input class="input" id="del-no" inputmode="numeric" autocomplete="off"></div>
+      <div class="error-text" id="del-err"></div>
+      <div class="dlg-actions"><button class="btn" id="del-cancel">Mégse</button><button class="btn btn-danger" id="del-ok">Végleges törlés</button></div>`, d => {
+    $('#del-cancel', d).onclick = closeDialog;
+    $('#del-ok', d).onclick = async () => {
+      const err = $('#del-err', d);
+      if (normalizeAptNo($('#del-no', d).value) !== state.me) { err.textContent = 'A lakásszám nem egyezik.'; return; }
+      try {
+        await state.api.deleteMe();
+        closeDialog(); state.me = null; state.myName = ''; renderAccount(); await reload();
+        toast('Az adataidat töröltük.'); location.hash = '#/'; route();
+      } catch (ex) { err.textContent = ex.message; }
+    };
+  });
 }
 
 async function logout() {
@@ -1232,7 +1308,7 @@ function route() {
   const h = location.hash || '#/';
   const app = $('#app');
   let html = '', tab = '#/';
-  if (state.loadError && !['#/belepes', '#/regisztracio', '#/elfelejtett'].includes(h)) {
+  if (state.loadError && !['#/belepes', '#/regisztracio', '#/elfelejtett', '#/adatkezeles'].includes(h)) {
     html = `<div class="card empty"><div class="em-ico">⚠️</div><h2>Nem sikerült betölteni az adatokat</h2><p class="muted">${esc(state.loadError)}</p>
       <button class="btn btn-primary" onclick="location.reload()">Újrapróbálom</button></div>`;
   } else if (h.startsWith('#/fekves/')) {
@@ -1245,6 +1321,7 @@ function route() {
   else if (h === '#/belepes') { if (state.me) { location.hash = '#/sajat'; return; } html = viewLogin(); tab = '#/sajat'; }
   else if (h === '#/regisztracio') { if (state.me) { location.hash = '#/sajat'; return; } html = viewRegister(); tab = '#/sajat'; }
   else if (h === '#/elfelejtett') { html = viewForgot(); tab = '#/sajat'; }
+  else if (h === '#/adatkezeles') { html = viewPrivacy(); tab = ''; }
   else html = viewOverview();
   if (!html) return;
   renderTabs(tab);

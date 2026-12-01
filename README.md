@@ -31,5 +31,7 @@ python3 -m http.server 8000
   a `lakas-...@lakok.futes-felmeres.hu` felhasználó → *Reset password* helyett egyszerűbb törölni a felhasználót
   (a lakás adataival együtt törlődik), és a lakó újra regisztrál; vagy SQL-ben új jelszó:
   `update auth.users set encrypted_password = extensions.crypt('ujjelszo', extensions.gen_salt('bf', 10)) where email = public.apartment_email('3/12');`
+- **Saját adatok törlése:** a lakó a Saját lakásom → *Adataim törlése* gombbal maga törölheti (RPC: `delete_my_account`).
+- **Adatkezelési tájékoztató:** `#/adatkezeles`; a szervező és a megőrzési határidő a `config.js`-ben (`organizer`, `retention`).
 - **Jogosulatlan bejegyzés törlése:** Authentication → Users → a felhasználó törlése.
 - **Export:** Table Editor → `apartments` / `rooms` → Export to CSV.

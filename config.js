@@ -11,4 +11,8 @@ window.FUTES_CONFIG = {
   // Kihez forduljon a lakó, ha a helyreállító kódja is elveszett.
   adminContact: 'a felmérés szervezőjét',
 
+  // Adatkezelési tájékoztató: ki szervezi, és meddig őrizzük az adatokat.
+  organizer: 'a felmérés szervezője (504-es lakás)',
+  retention: 'legkésőbb 2027. május 31-ig',
+
 };
