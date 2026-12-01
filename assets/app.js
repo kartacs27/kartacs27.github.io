@@ -79,7 +79,7 @@ const validAptNo = no => /^[0-9]{1,4}$/.test(normalizeAptNo(no));
 const aptFloor = no => (/^[0-9]{1,4}$/.test(no) ? Math.floor(Number(no) / 100) : null);
 const aptDoor = no => (/^[0-9]{1,4}$/.test(no) ? String(Number(no) % 100).padStart(2, '0') : null);
 const floorLabel = f => (f == null ? '–' : f === 0 ? 'Földszint' : `${f}. emelet`);
-const aptDescr = no => { const f = aptFloor(no); return f == null ? '' : `${floorLabel(f)}, ${aptDoor(no)}-s ajtó`; };
+const aptDescr = no => { const f = aptFloor(no); return f == null ? '' : `${floorLabel(f)}, ajtó: ${aptDoor(no)}`; };
 
 const aptDelta = a => avg(a.rooms.map(r => r.delta));
 const roomBucket = a => Math.min(a.rooms.length, MAX_ROOMS);
@@ -837,7 +837,7 @@ function roomCardHtml(r, i) {
         <input data-k="set_temp" inputmode="decimal" value="${nf1.format(set)}" aria-label="${roomName(i + 1)} beállított hőmérséklet"><button type="button" data-step="0.5" aria-label="növelés">+</button></div></div>
       <div class="field"><span class="label">Tényleges °C</span>
         <div class="stepper"><button type="button" data-astep="-0.1" aria-label="csökkentés">−</button>
-        <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="pl. 19,8" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.1" aria-label="növelés">+</button></div></div>
+        <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="19,8" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.1" aria-label="növelés">+</button></div></div>
     </div>
     <div class="rc-delta lvl-${deltaLevel(d)}" data-delta><span>${d == null ? 'Add meg a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b></div>
   </div>`;

@@ -502,3 +502,4 @@ table.list-table tr.total td { border-top: 10px solid var(--bg-elev); }
 .input.readonly { background: var(--bg-soft); color: var(--text-2); font-weight: 700; }
 .heat td.low { opacity: .5; }
 .heat th .ori-cell { font-size: 12px; }
+@media (max-width: 520px) { .form-row-2 { grid-template-columns: 1fr; } }
