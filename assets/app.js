@@ -554,8 +554,8 @@ function viewOverview() {
     </div>
     <div class="card scatter"><div class="card-head"><div><h2>Minden termosztát egy ponton</h2><p>A szaggatott vonalon egyezik a beállított és a mért érték. Alatta hidegebb, felette melegebb a szoba.</p></div></div>${scatter(apts)}</div>
     <div class="card"><div class="card-head"><div><h2>Összesítő táblázat</h2><p>Szobánként súlyozott átlagok (°C)</p></div></div>${summaryTable(apts)}</div>
-    <div class="card share-card"><div class="qr-mini">${window.qrcode ? qrSvg(shareUrl(), 96) : ''}</div>
-      <div><h2>Minél több lakás, annál pontosabb a kép</h2><p class="muted">Oszd meg a linket vagy a QR-kódot a szomszédokkal, vagy nyomtass plakátot a lépcsőházba.</p></div>
+    <div class="card share-card"><div class="qr-mini">${window.qrcode ? qrSvg(shareUrl(), 72) : ''}</div>
+      <div><h2>Minél több lakás, annál pontosabb a kép</h2><p class="muted">Oszd meg a linket vagy a QR-kódot a szomszédokkal, vagy nyomtass névjegykártya méretű kártyákat a postaládákba.</p></div>
       <button class="btn btn-primary" data-share>📱 Megosztás</button></div>
     ` : ''}
   </div>`;
@@ -1077,21 +1077,33 @@ function qrPngDataUrl(text, size = 1024) {
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect((k + margin) * cell, (r + margin) * cell, cell, cell);
   return c.toDataURL('image/png');
 }
-function printPoster() {
+// Névjegykártya méretű (85×55 mm) kártyák, A4-en 2×5 darab, vágójelekkel – postaládába, hirdetőre.
+function printCards() {
   const url = shareUrl();
   const w = window.open('', '_blank');
   if (!w) { toast('A böngésző letiltotta az új ablakot.', 'error'); return; }
-  w.document.write(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>Fűtés-felmérés – plakát</title>
-    <style>@page{size:A4;margin:18mm}body{font-family:Manrope,system-ui,sans-serif;color:#0f172a;text-align:center;margin:0;background:#fff}
-    h1{font-size:44px;margin:10px 0 6px}p{font-size:20px;line-height:1.45;margin:8px auto;max-width:560px}
-    .qr svg{width:340px;height:340px;margin:22px auto;display:block}.url{font-family:monospace;font-size:16px;color:#475569;word-break:break-all}
-    .steps{text-align:left;max-width:520px;margin:18px auto;font-size:18px}.steps li{margin:6px 0}</style></head><body>
-    <div style="font-size:64px">🌡️</div><h1>Fűtés-felmérés</h1>
-    <p>Hideg van nálad, pedig a termosztát mást mutat? Mérjük fel közösen, melyik lakásban mekkora az eltérés!</p>
-    <div class="qr">${qrSvg(url, 340)}</div>
-    <ol class="steps"><li>Olvasd be a QR-kódot a telefonoddal.</li><li>Regisztrálj a lakásszámoddal (pl. 504) és egy jelszóval.</li>
-    <li>Add meg szobánként a termosztáton beállított és a hőmérővel mért értéket.</li></ol>
-    <p class="url">${esc(url)}</p>
+  const card = `<div class="card"><div class="qr">${qrSvg(url, 120)}</div><div class="txt">
+      <b>🌡️ Fűtés-felmérés</b>
+      <p>Más a termosztát, mint a szoba hőmérséklete? Mérjük fel közösen!</p>
+      <p class="s">Olvasd be, regisztrálj a lakásszámoddal (pl. 504), és add meg szobánként a beállított és a mért értéket.</p>
+    </div></div>`;
+  w.document.write(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>Fűtés-felmérés – kártyák</title>
+    <style>
+      @page { size: A4; margin: 10mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: Manrope, system-ui, sans-serif; color: #0f172a; background: #fff; }
+      .sheet { display: grid; grid-template-columns: repeat(2, 85mm); grid-auto-rows: 55mm; justify-content: center; }
+      .card { width: 85mm; height: 55mm; border: 0.2mm dashed #94a3b8; padding: 4mm; display: flex; gap: 3.5mm; align-items: center; break-inside: avoid; }
+      .qr svg { width: 32mm; height: 32mm; display: block; }
+      .txt { min-width: 0; }
+      .txt b { font-size: 12.5pt; display: block; margin-bottom: 1.5mm; }
+      .txt p { margin: 0 0 1.5mm; font-size: 8.5pt; line-height: 1.3; }
+      .txt p.s { font-size: 7pt; color: #475569; }
+      .hint { text-align: center; font-size: 9pt; color: #64748b; margin: 0 0 4mm; }
+      @media print { .hint { display: none; } }
+    </style></head><body>
+    <p class="hint">Névjegykártya méret (85×55 mm) – a szaggatott vonal mentén vágd szét.</p>
+    <div class="sheet">${card.repeat(10)}</div>
     <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
   w.document.close();
 }
@@ -1100,18 +1112,18 @@ function openShare() {
   if (!window.qrcode) { toast('A QR-kód most nem érhető el.', 'error'); return; }
   openDialog(`<h2>📱 Oszd meg a szomszédokkal</h2>
     <p class="muted">Olvassák be a QR-kódot a telefonjukkal, vagy küldd el nekik a linket.</p>
-    <div class="qr-box">${qrSvg(url, 240)}</div>
+    <div class="qr-box">${qrSvg(url, 160)}</div>
     <div class="share-url mono">${esc(url)}</div>
     <div class="toolbar" style="justify-content:center">
       <button class="btn btn-sm" id="sh-copy">🔗 Link másolása</button>
       <button class="btn btn-sm" id="sh-png">⬇️ QR-kód letöltése</button>
-      <button class="btn btn-sm" id="sh-print">🖨️ Plakát nyomtatása</button>
+      <button class="btn btn-sm" id="sh-print">🖨️ Kártyák nyomtatása</button>
     </div>
     <div class="dlg-actions"><button class="btn btn-primary" id="sh-close">Bezárás</button></div>`, d => {
     $('#sh-close', d).onclick = closeDialog;
     $('#sh-copy', d).onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Link a vágólapon.'); } catch { toast('Nem sikerült másolni.', 'error'); } };
     $('#sh-png', d).onclick = () => { const a = document.createElement('a'); a.href = qrPngDataUrl(url); a.download = 'futes-felmeres-qr.png'; a.click(); };
-    $('#sh-print', d).onclick = printPoster;
+    $('#sh-print', d).onclick = printCards;
   });
 }
 

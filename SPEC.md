@@ -154,7 +154,7 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
 
 - A fejlécben **„📱 Megosztás”** gomb, az összesítő alján egy megosztás-kártya.
 - A megnyíló ablakban: QR-kód az oldal linkjével, **Link másolása**, **QR-kód letöltése** (PNG),
-  **Plakát nyomtatása** (A4: cím, rövid felhívás, nagy QR-kód, 3 lépéses útmutató, link) a lépcsőházi hirdetőtáblára.
+  **Kártyák nyomtatása**: névjegykártya méretű (85×55 mm) kártyák kis QR-kóddal és rövid felhívással, A4-en 10 darab, vágójelekkel – postaládákba, hirdetőtáblára.
 - A QR-kód a böngészőben készül (beépített könyvtár, nincs külső szolgáltatás).
 
 ## 5. Megjelenés („fancy”)
