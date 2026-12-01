@@ -569,6 +569,12 @@ function aptItem(a, open = false) {
 
 // ---------------------------------------------------------------------
 // Nézetek
+// Hány lakásból / szobából számol egy kártya
+function basis(apts) {
+  const rooms = apts.reduce((n, a) => n + a.rooms.length, 0);
+  return `<span class="basis" title="Ennyi lakás adataiból számolva">🏠 ${apts.length} lakás · ${rooms} szoba</span>`;
+}
+
 // Lakás rögzítése gomb: minden nézetben, amíg a látogatónak nincs rögzített lakása
 function recordCta(size = '') {
   if (!state.me) return `<a class="btn btn-primary ${size}" href="#/regisztracio">＋ Rögzítsd a lakásod</a>`;
@@ -612,24 +618,24 @@ function viewOverview() {
       ${(() => { const fs = feelStats(apts.flatMap(a => a.rooms)); return kpi('Hidegnek érzik', `${countSpan(fs.n ? fs.share(-1) * 100 : null)}<small>%</small>`, `a szobák ${s.coldShare != null ? nf0.format(s.coldShare * 100) : '–'}%-a mérve is 1 °C-nál hidegebb`, 'var(--cold2)'); })()}
     </div>
     <div class="grid-2">
-      <div class="card compass"><div class="card-head"><div><h2>Az épület oldalai</h2><p>Átlagos Δ fekvésenként – kattints egy oldalra a részletekért.</p></div></div>${compassSvg(byOri)}</div>
-      <div class="card"><div class="card-head"><div><h2>Fekvés × emelet</h2><p>Átlagos Δ (°C) – a tájolás vagy az emelet számít többet?</p></div></div>
+      <div class="card compass"><div class="card-head"><div><h2>Az épület oldalai</h2><p>Átlagos Δ fekvésenként – kattints egy oldalra a részletekért.</p></div>${basis(apts)}</div>${compassSvg(byOri)}</div>
+      <div class="card"><div class="card-head"><div><h2>Fekvés × emelet</h2><p>Átlagos Δ (°C) – a tájolás vagy az emelet számít többet?</p></div>${basis(apts)}</div>
         <div class="table-wrap">${heatmap(apts)}</div></div>
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><div><h2>Átlagos Δ fekvés szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>Átlagos Δ fekvés szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div>${basis(apts)}</div>
         ${divergingBars(ORI_ORDER.map(o => ({ label: ORI[o].name, sub: `${byOri[o].apts} lakás`, value: byOri[o].delta, min: byOri[o].min, max: byOri[o].max, href: `#/fekves/${ORI[o].slug}` })))}</div>
-      <div class="card"><div class="card-head"><div><h2>Átlagos Δ emelet szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>Átlagos Δ emelet szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div>${basis(apts)}</div>
         ${divergingBars(byFloor)}</div>
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet fekvésenként</h2><p>Milyennek érzik a lakók a szobáikat – a számok mellett ez is sokat mond.</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet fekvésenként</h2><p>Milyennek érzik a lakók a szobáikat – a számok mellett ez is sokat mond.</p></div>${basis(apts)}</div>
         ${feelRows([...ORI_ORDER.map(o => ({ label: ORI[o].name, rooms: apts.filter(a => a.orientation === o).flatMap(a => a.rooms) })), { label: '<b>Összes</b>', rooms: apts.flatMap(a => a.rooms) }])}</div>
-      <div class="card"><div class="card-head"><div><h2>Érzet és mérés</h2><p>Átlagos Δ aszerint, hogy a lakó hogyan érzi a szobát. Ha a „hidegebb” csoport Δ-ja is negatív, a mérés igazolja az érzetet.</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>Érzet és mérés</h2><p>Átlagos Δ aszerint, hogy a lakó hogyan érzi a szobát. Ha a „hidegebb” csoport Δ-ja is negatív, a mérés igazolja az érzetet.</p></div>${basis(apts)}</div>
         ${feelVsDelta(apts.flatMap(a => a.rooms))}</div>
     </div>
-    <div class="card scatter"><div class="card-head"><div><h2>Minden termosztát egy ponton</h2><p>A szaggatott vonalon egyezik a beállított és a mért érték. Alatta hidegebb, felette melegebb a szoba.</p></div></div>${scatter(apts)}</div>
-    <div class="card"><div class="card-head"><div><h2>Összesítő táblázat</h2><p>Szobánként súlyozott átlagok (°C)</p></div></div>${summaryTable(apts)}</div>
+    <div class="card scatter"><div class="card-head"><div><h2>Minden termosztát egy ponton</h2><p>A szaggatott vonalon egyezik a beállított és a mért érték. Alatta hidegebb, felette melegebb a szoba.</p></div>${basis(apts)}</div>${scatter(apts)}</div>
+    <div class="card"><div class="card-head"><div><h2>Összesítő táblázat</h2><p>Szobánként súlyozott átlagok (°C)</p></div>${basis(apts)}</div>${summaryTable(apts)}</div>
     <div class="card share-card"><div class="qr-mini">${window.qrcode ? qrSvg(shareUrl(), 72) : ''}</div>
       <div><h2>Minél több lakás, annál pontosabb a kép</h2><p class="muted">Oszd meg a linket vagy a QR-kódot a szomszédokkal, vagy nyomtass névjegykártya méretű kártyákat a postaládákba.</p></div>
       <button class="btn btn-primary" data-share>📱 Megosztás</button></div>
@@ -670,15 +676,15 @@ function viewOrientation(o) {
       ${kpi('A házátlaghoz képest', `${countSpan(diff, 1, true)}<small>°C</small>`, diff == null ? '' : Math.abs(diff) < 0.05 ? 'pont a házátlag' : `${nf1.format(Math.abs(diff))} °C-kal ${diff < 0 ? 'hidegebb' : 'melegebb'}, mint a ház átlaga`, diff < 0 ? 'var(--cold2)' : 'var(--hot1)')}
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><div><h2>Szobaszám szerint</h2><p>${o.name} lakások átlagos Δ-ja a lakásméret szerint</p></div></div>${divergingBars(byBucket)}</div>
-      <div class="card"><div class="card-head"><div><h2>Helyiség szerint</h2><p>Nappali és a további szobák átlagos Δ-ja</p></div></div>${divergingBars(typeItems)}</div>
+      <div class="card"><div class="card-head"><div><h2>Szobaszám szerint</h2><p>${o.name} lakások átlagos Δ-ja a lakásméret szerint</p></div>${basis(inO)}</div>${divergingBars(byBucket)}</div>
+      <div class="card"><div class="card-head"><div><h2>Helyiség szerint</h2><p>Nappali és a további szobák átlagos Δ-ja</p></div>${basis(inO)}</div>${divergingBars(typeItems)}</div>
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div></div>${divergingBars(floorItems)}</div>
-      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet</h2><p>Helyiségenként, hogyan érzik a ${o.name.toLowerCase()} lakások lakói</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div>${basis(inO)}</div>${divergingBars(floorItems)}</div>
+      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet</h2><p>Helyiségenként, hogyan érzik a ${o.name.toLowerCase()} lakások lakói</p></div>${basis(inO)}</div>
         ${feelRows([...Array.from({ length: MAX_ROOMS }, (_, i) => ({ label: roomName(i + 1), rooms: inO.flatMap(a => a.rooms.filter(r => r.position === i + 1)) })), { label: '<b>Összes</b>', rooms: inO.flatMap(a => a.rooms) }])}</div>
     </div>
-    <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div></div>
+    <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div>${basis(inO)}</div>
       <div class="apt-list">${sorted.map(a => aptItem(a)).join('')}</div></div>
     ` : `<div class="card empty"><div class="em-ico">🧭</div><h2>Ebből a fekvésből még nincs adat</h2>
       <p class="muted">Ha ${o.name.toLowerCase()} fekvésű lakásban laksz, rögzítsd elsőként!</p>

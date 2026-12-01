@@ -574,3 +574,16 @@ td.feelcell .feelbar { height: 20px; }
 .prose h2 { font-size: 1.1rem; margin: 18px 0 4px; }
 .prose ul { padding-left: 20px; }
 .prose li { margin: 4px 0; }
+
+/* fotós fejléc: a tartalom legyen a kép fölött, különben nem kattintható */
+.photo-hero picture { z-index: 0; }
+.photo-hero-shade { z-index: 0; }
+.photo-hero-body { position: relative; z-index: 1; }
+.photo-hero-caption { z-index: 1; }
+
+/* "N lakás alapján" jelzés a kártyákon */
+.basis { flex: none; align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--text-2);
+  background: var(--bg-soft); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .card-head:has(.basis) { flex-direction: column; gap: 8px; }
+}
