@@ -463,32 +463,33 @@ function divergingBars(items, { emptyText = 'Még nincs elég adat.' } = {}) {
 }
 
 function compassSvg(byOri) {
-  // A ház T alakú alaprajza (Kartács u. 27), utcák szerint tájolva: fent a Kartács utca. A széles szár a Csata utca felőli végénél indul a Hungária felé, a Kartács utcai szárny a Lehel utca felé nyúlik ki.
-  // A valódi észak balra fent van (a ház kb. 45°-kal elforgatott), ezt a kis iránytű mutatja.
-  const side = (o, bands, textPos) => {
+  // A ház (Kartács u. 27) alaprajza a műholdkép alapján, valódi tájolással (észak felfelé).
+  // Fekvések: Kartács utca felé = északi, Lehel utca felé = keleti,
+  // a T lába (Hungária felé) = déli, a bal oldal (Csata utca felé) = nyugati.
+  const side = (o, d, textPos) => {
     const s = byOri[o];
     const lvl = deltaLevel(s.delta);
     return `<g class="side" role="link" tabindex="0" data-href="#/fekves/${ORI[o].slug}" aria-label="${ORI[o].name} fekvés: átlagosan ${fmtD(s.delta)} fok, ${s.apts} lakás">
-      ${bands.map(b => `<rect class="band lvl-${lvl}" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="6" style="fill:var(--lvl)"/>`).join('')}
+      <path class="band lvl-${lvl}" d="${d}" style="stroke:var(--lvl)"/>
       <text x="${textPos[0]}" y="${textPos[1]}" text-anchor="middle"><tspan class="t-street" x="${textPos[0]}">${ORI[o].name} · ${esc(ORI[o].street.replace(' felé', ''))}</tspan>
       <tspan class="t-val" x="${textPos[0]}" dy="24" style="fill:color-mix(in srgb, var(--lvl) 80%, var(--text))" >${s.delta == null ? '–' : fmtD(s.delta) + ' °C'}</tspan>
       <tspan class="t-n" x="${textPos[0]}" dy="17">${s.apts} lakás · ${s.rooms} szoba</tspan></text></g>`;
   };
-  const L = 'M160 110 H420 V200 H315 V470 H175 V200 H160 Z';
-  return `<svg viewBox="0 0 580 560" role="img" aria-label="A ház alaprajza felülnézetből, oldalanként az átlagos eltéréssel">
-    <defs><pattern id="win" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="5" y="5" width="9" height="9" rx="2" fill="var(--border-strong)" opacity=".45"/></pattern>
-      <clipPath id="lclip"><path d="${L}"/></clipPath></defs>
-    <path class="building" d="${L}" stroke-linejoin="round"/>
-    <rect x="160" y="110" width="260" height="360" fill="url(#win)" clip-path="url(#lclip)"/>
-    <g transform="translate(480 470)"><g transform="rotate(-45)"><circle r="20" fill="var(--bg-elev)" stroke="var(--border-strong)"/>
-      <path d="M0 -14 L5.5 4 L0 0 L-5.5 4 Z" fill="var(--hot2)"/><path d="M0 14 L5.5 -4 L0 0 L-5.5 -4 Z" fill="var(--text-3)"/>
-      <text y="-25" text-anchor="middle" transform="rotate(45 0 -25)" style="font-size:11px;font-weight:800;fill:var(--text-3)">É</text></g></g>
-    ${side('N', [[160, 94, 260, 12]], [290, 38])}
-    ${side('W', [[144, 110, 12, 90], [159, 214, 12, 256]], [75, 330])}
-    ${side('E', [[424, 110, 12, 90], [319, 216, 12, 254]], [460, 320])}
-    ${side('S', [[175, 474, 140, 12], [331, 204, 89, 12]], [245, 512])}
+  const shape = '214.5,200.2 299.8,112.2 536.2,326.8 489.5,453.3 415.2,387.2 335.5,596.2 200.8,560.5 291.5,299.2';
+  return `<svg viewBox="0 0 680 660" role="img" aria-label="A ház alaprajza felülnézetből, oldalanként az átlagos eltéréssel">
+    <defs><pattern id="win" width="18" height="18" patternUnits="userSpaceOnUse"><rect x="5" y="5" width="8" height="8" rx="2" fill="var(--border-strong)" opacity=".45"/></pattern>
+      <clipPath id="lclip"><polygon points="${shape}"/></clipPath></defs>
+    <polygon class="building" points="${shape}" stroke-linejoin="round"/>
+    <rect x="150" y="100" width="420" height="520" fill="url(#win)" clip-path="url(#lclip)"/>
+    <g transform="translate(60 60)"><circle r="22" fill="var(--bg-elev)" stroke="var(--border-strong)"/>
+      <path d="M0 -15 L6 4 L0 0 L-6 4 Z" fill="var(--hot2)"/><path d="M0 15 L6 -4 L0 0 L-6 -4 Z" fill="var(--text-3)"/>
+      <text y="-29" text-anchor="middle" style="font-size:12px;font-weight:800;fill:var(--text-3)">É</text></g>
+    ${side('N', 'M299.8,112.2 L536.2,326.8', [540, 150])}
+    ${side('E', 'M536.2,326.8 L489.5,453.3 L415.2,387.2 L335.5,596.2', [590, 470])}
+    ${side('S', 'M335.5,596.2 L200.8,560.5', [240, 612])}
+    ${side('W', 'M200.8,560.5 L291.5,299.2 L214.5,200.2 L299.8,112.2', [110, 330])}
   </svg>
-  <p class="muted small" style="text-align:center;margin-top:4px">A ház alaprajza felülnézetből, fent a Kartács utca. A kis iránytű a valódi északot mutatja.</p>`;
+  <p class="muted small" style="text-align:center;margin-top:4px">A ház alaprajza a műholdkép alapján, észak felfelé.</p>`;
 }
 
 function heatCell(list, extraCls = '') {

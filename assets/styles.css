@@ -591,3 +591,5 @@ td.feelcell .feelbar { height: 20px; }
 .tip-list li { margin: 2px 0; }
 .req { color: #d64545; font-weight: 800; }
 .compass .t-court { font-size: 11px; fill: var(--text-3); font-weight: 600; font-style: italic; }
+.compass path.band { fill: none; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
+.compass .side:focus-visible path.band { stroke-width: 17; }
