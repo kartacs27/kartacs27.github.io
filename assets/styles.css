@@ -405,7 +405,8 @@ table.data tr.total td:last-child { border-radius: 0 10px 10px 0; }
 .room-card { border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--bg-elev); display: flex; flex-direction: column; gap: 12px; animation: rise .35s cubic-bezier(.2,.8,.2,1); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .room-card .rc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.room-card .rc-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--bg-soft); flex: none; }
+.room-card .rc-title { flex: 1; font-size: 17px; }
+.room-card .rc-num { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--bg-soft); flex: none; }
 .room-card .rc-label { flex: 1; }
 .room-card .rc-label .input { padding: 8px 10px; font-size: 15px; font-weight: 700; }
 .quick { display: flex; flex-wrap: wrap; gap: 6px; }

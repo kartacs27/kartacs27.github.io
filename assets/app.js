@@ -18,7 +18,9 @@ const ORI = {
 };
 const ORI_ORDER = ['S', 'E', 'W', 'N'];
 const oriBySlug = Object.fromEntries(Object.values(ORI).map(o => [o.slug, o]));
-const ROOM_PRESETS = ['Nappali', 'Hálószoba', 'Gyerekszoba', 'Dolgozószoba', 'Vendégszoba', 'Konyha'];
+const MAX_ROOMS = 4;
+// A helyiségek neve a sorrendből adódik: 1. = Nappali, utána 1., 2., 3. szoba.
+const roomName = pos => (pos === 1 ? 'Nappali' : `${pos - 1}. szoba`);
 
 // ---------------------------------------------------------------------
 // Segédfüggvények
@@ -75,8 +77,8 @@ const aptEmail = no =>
 const validAptNo = no => /^[0-9A-ZÁÉÍÓÖŐÚÜŰ][0-9A-ZÁÉÍÓÖŐÚÜŰ /.\-]{0,11}$/.test(normalizeAptNo(no)) && /[0-9]/.test(no);
 
 const aptDelta = a => avg(a.rooms.map(r => r.delta));
-const roomBucket = a => Math.min(a.rooms.length, 4);
-const bucketLabel = b => (b >= 4 ? '4+ szobás' : `${b} szobás`);
+const roomBucket = a => Math.min(a.rooms.length, MAX_ROOMS);
+const bucketLabel = b => `${b} szobás`;
 
 function statsFor(apts) {
   const rooms = apts.flatMap(a => a.rooms);
@@ -97,7 +99,7 @@ function normalizeApt(a) {
   const rooms = (a.rooms || [])
     .map(r => ({
       position: Number(r.position),
-      label: r.label || null,
+      label: roomName(Number(r.position)),
       set_temp: Number(r.set_temp),
       actual_temp: Number(r.actual_temp),
       delta: r.delta != null ? Number(r.delta) : round1(Number(r.actual_temp) - Number(r.set_temp)),
@@ -179,7 +181,7 @@ function demoSeed() {
   const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
   const names = ['Anna', 'Péter', 'Katalin', 'Gábor', 'Zsófia', 'László', 'Eszter', 'Tamás', 'Judit', 'Balázs', 'Réka', 'András', 'Nóra', 'Zoltán', 'Ildikó', 'Márton', 'Dóra', 'Attila', 'Krisztina', 'Bence', 'Erika', 'Ádám', 'Lilla', 'Csaba', 'Orsolya', 'Dávid'];
   const bias = { S: 0.2, E: -0.9, W: -0.4, N: -2.0 };
-  const labelsBy = n => ['Nappali', 'Hálószoba', 'Gyerekszoba', 'Dolgozószoba'].slice(0, n);
+  const labelsBy = n => Array.from({ length: n }, (_, i) => roomName(i + 1));
   const apts = [];
   let i = 0;
   for (let floor = 1; floor <= 6; floor++) {
@@ -189,9 +191,9 @@ function demoSeed() {
       const floorBias = floor === 6 ? -0.6 : floor === 1 ? -0.4 : 0;
       const rooms = labelsBy(n).map((label, idx) => {
         const set = 20 + Math.round(rnd() * 6) / 2;
-        const roomBias = label === 'Nappali' ? -0.3 : label === 'Hálószoba' ? 0.2 : 0;
+        const roomBias = label === 'Nappali' ? -0.3 : label === '1. szoba' ? 0.2 : 0;
         const actual = round1(set + bias[o] + floorBias + roomBias - (n - 2) * 0.25 + gauss() * 0.9);
-        return { position: idx + 1, label: rnd() < 0.85 ? label : null, set_temp: set, actual_temp: actual, delta: round1(actual - set) };
+        return { position: idx + 1, label, set_temp: set, actual_temp: actual, delta: round1(actual - set) };
       });
       const day = new Date(); day.setDate(day.getDate() - Math.floor(rnd() * 6));
       day.setHours(rnd() < 0.85 ? 6 + Math.floor(rnd() * 3) : 14 + Math.floor(rnd() * 6), Math.floor(rnd() * 60), 0, 0);
@@ -207,7 +209,7 @@ function demoSeed() {
   return apts.filter(a => (seen.has(a.apartment_no) ? false : seen.add(a.apartment_no)));
 }
 function demoBackend() {
-  const KEY = 'futes-demo-v1';
+  const KEY = 'futes-demo-v2';
   const read = () => {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.apts) return s; } catch { /* üres */ }
     return { apts: demoSeed(), users: {}, session: null };
@@ -432,7 +434,7 @@ function heatmap(apts) {
       ${buckets.map(b => cell(inO.filter(a => roomBucket(a) === b))).join('')}${cell(inO).replace('<td ', '<td data-total ').replace('class="', 'class="total ')}</tr>`;
   }).join('');
   const totalRow = `<tr><th class="row">Összes</th>${buckets.map(b => cell(apts.filter(a => roomBucket(a) === b))).join('')}${cell(apts).replace('class="', 'class="total ')}</tr>`;
-  return `<table class="heat"><thead><tr><th></th>${buckets.map(b => `<th>${b >= 4 ? '4+' : b} szobás</th>`).join('')}<th>Átlag</th></tr></thead>
+  return `<table class="heat"><thead><tr><th></th>${buckets.map(b => `<th>${b} szobás</th>`).join('')}<th>Átlag</th></tr></thead>
     <tbody>${rows}${totalRow}</tbody></table>`;
 }
 
@@ -450,7 +452,7 @@ function scatter(apts) {
   const dots = pts.map((p, i) => {
     const jx = (rnd() - 0.5) * 0.18, jy = (rnd() - 0.5) * 0.18;
     return `<circle class="pt" cx="${x(p.set_temp + jx).toFixed(1)}" cy="${y(p.actual_temp + jy).toFixed(1)}" r="6" style="fill:var(--ori-${p.a.orientation});animation-delay:${Math.min(i * 12, 700)}ms">
-      <title>${esc(p.a.apartment_no)} · ${esc(p.label || p.position + '. szoba')}\nBeállított ${fmt(p.set_temp)} °C → tényleges ${fmt(p.actual_temp)} °C (${fmtD(p.delta)})</title></circle>`;
+      <title>${esc(p.a.apartment_no)} · ${esc(p.label)}\nBeállított ${fmt(p.set_temp)} °C → tényleges ${fmt(p.actual_temp)} °C (${fmtD(p.delta)})</title></circle>`;
   }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Szobánként a beállított és a tényleges hőmérséklet">
     <polygon class="zone-cold" points="${x(lo)},${y(lo)} ${x(hi)},${y(hi)} ${x(hi)},${y(lo)}"/>
@@ -481,7 +483,7 @@ function summaryTable(apts) {
 function roomTable(a) {
   const s = statsFor([a]);
   return `<div class="table-wrap"><table class="data"><thead><tr><th>Szoba</th><th class="num">Beállított</th><th class="num">Tényleges</th><th class="num">Δ</th></tr></thead><tbody>
-    ${a.rooms.map(r => `<tr><td>${esc(r.label || r.position + '. szoba')}</td><td class="num">${fmt(r.set_temp)} °C</td><td class="num">${fmt(r.actual_temp)} °C</td><td class="num">${pill(r.delta)}</td></tr>`).join('')}
+    ${a.rooms.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.set_temp)} °C</td><td class="num">${fmt(r.actual_temp)} °C</td><td class="num">${pill(r.delta)}</td></tr>`).join('')}
     <tr class="total"><td>Lakás átlaga</td><td class="num">${fmt(s.set)} °C</td><td class="num">${fmt(s.actual)} °C</td><td class="num">${pill(s.delta)}</td></tr>
   </tbody></table></div>`;
 }
@@ -493,7 +495,7 @@ function aptItem(a, open = false) {
     <summary><div class="apt-no">${esc(a.apartment_no)}</div>
       <div class="apt-who"><b>${esc(a.first_name)} ${mine ? '<span class="tag me">te</span>' : ''}</b>
         <span>${a.floor != null ? `${a.floor}. emelet · ` : ''}${a.rooms.length} szoba · ${fmtDateTime(a.measured_at)}${isMorning(a.measured_at) ? '' : ' · <span class="tag warn">délutáni</span>'}</span></div>
-      <div class="dots">${a.rooms.map(r => `<span class="dot-lvl lvl-${deltaLevel(r.delta)}" title="${esc(r.label || r.position + '. szoba')}: ${fmtD(r.delta)}"></span>`).join('')}</div>
+      <div class="dots">${a.rooms.map(r => `<span class="dot-lvl lvl-${deltaLevel(r.delta)}" title="${esc(r.label)}: ${fmtD(r.delta)}"></span>`).join('')}</div>
       ${pill(d)}
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
     </summary>
@@ -572,17 +574,10 @@ function viewOrientation(o) {
     const st = statsFor(inO.filter(a => roomBucket(a) === b));
     return { label: bucketLabel(b), sub: `${st.apts} lakás`, value: st.delta, min: st.min, max: st.max };
   });
-  const types = {};
-  inO.forEach(a => a.rooms.forEach(r => {
-    if (!r.label) return;
-    const k = r.label.trim().toLowerCase();
-    (types[k] ||= { label: r.label.trim(), rooms: [] }).rooms.push(r);
-  }));
-  const typeItems = Object.values(types).filter(t => t.rooms.length >= 1).sort((a, b) => b.rooms.length - a.rooms.length).slice(0, 6)
-    .map(t => {
-      const d = t.rooms.map(r => r.delta);
-      return { label: esc(t.label.charAt(0).toUpperCase() + t.label.slice(1)), sub: `${t.rooms.length} szoba`, value: avg(d), min: Math.min(...d), max: Math.max(...d) };
-    });
+  const typeItems = Array.from({ length: MAX_ROOMS }, (_, i) => i + 1).map(pos => {
+    const d = inO.flatMap(a => a.rooms.filter(r => r.position === pos)).map(r => r.delta);
+    return { label: roomName(pos), sub: `${d.length} lakásban`, value: avg(d), min: d.length ? Math.min(...d) : null, max: d.length ? Math.max(...d) : null };
+  });
   const sorted = [...inO].sort((a, b) => aptDelta(a) - aptDelta(b));
 
   return `<div class="stack fade-in" style="--c:var(--ori-${o.key})">
@@ -599,7 +594,7 @@ function viewOrientation(o) {
     </div>
     <div class="grid-2">
       <div class="card"><div class="card-head"><div><h2>Szobaszám szerint</h2><p>${o.name} lakások átlagos Δ-ja a lakásméret szerint</p></div></div>${divergingBars(byBucket)}</div>
-      <div class="card"><div class="card-head"><div><h2>Szobatípus szerint</h2><p>Ahol a lakók megnevezték a szobát</p></div></div>${divergingBars(typeItems, { emptyText: 'Még senki sem nevezte el a szobáit.' })}</div>
+      <div class="card"><div class="card-head"><div><h2>Helyiség szerint</h2><p>Nappali és a további szobák átlagos Δ-ja</p></div></div>${divergingBars(typeItems)}</div>
     </div>
     <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div></div>
       <div class="apt-list">${sorted.map(a => aptItem(a)).join('')}</div></div>
@@ -617,7 +612,7 @@ function oriFilterChips(base, current) {
 }
 
 function bucketTable(list, b) {
-  const maxPos = b >= 4 ? Math.max(4, ...list.map(a => a.rooms.length)) : b;
+  const maxPos = b;
   const row = (label, rooms, apts, cls = '') => {
     if (!rooms.length) return `<tr class="${cls}"><td>${label}</td><td class="num">0</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>`;
     const d = rooms.map(r => r.delta);
@@ -630,9 +625,7 @@ function bucketTable(list, b) {
   for (let pos = 1; pos <= maxPos; pos++) {
     const withPos = list.filter(a => a.rooms.length >= pos);
     const rooms = withPos.map(a => a.rooms[pos - 1]);
-    const labels = [...new Set(rooms.map(r => r.label).filter(Boolean))];
-    const hint = labels.length ? `<span class="muted small"> · ${esc(labels.slice(0, 3).join(', '))}${labels.length > 3 ? '…' : ''}</span>` : '';
-    rows.push(row(`<b>${pos}. szoba</b>${hint}`, rooms, withPos.length));
+    rows.push(row(`<b>${roomName(pos)}</b>`, rooms, withPos.length));
   }
   rows.push(row('Lakás átlag', list.flatMap(a => a.rooms), list.length, 'total'));
   return `<div class="table-wrap"><table class="data"><thead><tr><th>Szoba</th><th class="num">Lakás</th>
@@ -646,13 +639,13 @@ function viewRoomCounts(o) {
     const list = apts.filter(a => roomBucket(a) === b);
     const s = statsFor(list);
     return `<div class="card"><div class="card-head"><div><h2>${bucketLabel(b)} lakások</h2>
-      <p>${list.length} lakás · ${s.rooms} termosztát${b >= 4 ? ' · a 4-nél több szobás lakások is ide tartoznak' : ''}</p></div>
+      <p>${list.length} lakás · ${s.rooms} termosztát</p></div>
       ${s.delta != null ? pill(s.delta, 'lg') : ''}</div>
       ${list.length ? bucketTable(list, b) : `<p class="muted">Még nincs ${bucketLabel(b)} lakás${o ? ' ebben a fekvésben' : ''}.</p>`}</div>`;
   }).join('');
   return `<div class="stack fade-in">
-    <div class="hero"><div><div class="eyebrow">Szobaszám szerint</div><h1>1, 2, 3 és 4+ szobás lakások</h1>
-      <p class="lead">Lakásméretenként a beállított és a tényleges hőmérséklet, szobánkénti bontásban (1. szoba, 2. szoba …). A szobák sorrendje az, ahogy a lakók rögzítették.</p></div></div>
+    <div class="hero"><div><div class="eyebrow">Szobaszám szerint</div><h1>1, 2, 3 és 4 szobás lakások</h1>
+      <p class="lead">Lakásméretenként a beállított és a tényleges hőmérséklet, helyiségenkénti bontásban: nappali, 1. szoba, 2. szoba, 3. szoba.</p></div></div>
     <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/szobaszam', o)}${morningToggle()}</div>
     ${cards}</div>`;
 }
@@ -681,7 +674,7 @@ function viewList(o) {
       <td>${esc(a.first_name)}</td><td class="num">${a.floor ?? '–'}</td>
       ${cols.map(i => {
         const r = a.rooms[i - 1];
-        return r ? `<td class="roomcell" title="${esc(r.label || i + '. szoba')}"><span class="rc-temps">${fmt(r.set_temp)} → ${fmt(r.actual_temp)}</span>${pill(r.delta)}</td>` : '<td class="muted">·</td>';
+        return r ? `<td class="roomcell" title="${esc(r.label)}"><span class="rc-temps">${fmt(r.set_temp)} → ${fmt(r.actual_temp)}</span>${pill(r.delta)}</td>` : '<td class="muted">·</td>';
       }).join('')}
       <td class="num">${pill(aptDelta(a))}</td></tr>`;
   }).join('');
@@ -691,7 +684,7 @@ function viewList(o) {
     <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/lista', o)}${morningToggle()}</div>
     <div class="card">${apts.length ? `<div class="table-wrap"><table class="data list-table"><thead><tr>
       <th class="num">Szoba&shy;szám</th><th>Lakás</th><th>Név</th><th class="num">Emelet</th>
-      ${cols.map(i => `<th>${i}. szoba</th>`).join('')}<th class="num">Átl. Δ</th></tr></thead>
+      ${cols.map(i => `<th>${roomName(i)}</th>`).join('')}<th class="num">Átl. Δ</th></tr></thead>
       <tbody>${body}</tbody></table></div>` : '<p class="muted">Nincs megjeleníthető lakás.</p>'}</div></div>`;
 }
 
@@ -747,11 +740,11 @@ function makeDraft() {
     return {
       first_name: a.first_name, orientation: a.orientation, floor: a.floor ?? '',
       measured_at: toLocalInput(new Date()),
-      rooms: a.rooms.map(r => ({ label: r.label || '', set_temp: r.set_temp, actual_temp: String(r.actual_temp).replace('.', ',') })),
+      rooms: a.rooms.slice(0, MAX_ROOMS).map(r => ({ set_temp: r.set_temp, actual_temp: String(r.actual_temp).replace('.', ',') })),
       existing: true,
     };
   }
-  return { first_name: '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ label: 'Nappali', set_temp: 21, actual_temp: '' }], existing: false };
+  return { first_name: '', orientation: '', floor: '', measured_at: toLocalInput(new Date()), rooms: [{ set_temp: 21, actual_temp: '' }], existing: false };
 }
 
 function viewEdit() {
@@ -773,7 +766,8 @@ function viewEdit() {
           <label for="ori-${k}"><span class="ori-arrow"><svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(${ORI[k].arrow}deg)"><path d="M12 3l6 9h-4v9h-4v-9H6z" fill="currentColor"/></svg></span>
           <b>${ORI[k].name}</b><span>${ORI[k].street}</span></label></div>`).join('')}</div></div>
       <div class="field"><span class="label">Hány szobás a lakás? (= termosztátok száma)</span>
-        <div class="seg" id="room-count">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${draft.rooms.length === n}">${n}</button>`).join('')}</div></div>
+        <span class="hint">1 szobás: csak nappali · 2 szobás: nappali + 1 szoba · 3 szobás: nappali + 2 szoba · 4 szobás: nappali + 3 szoba</span>
+        <div class="seg" id="room-count">${[1, 2, 3, 4].map(n => `<button type="button" data-n="${n}" aria-pressed="${draft.rooms.length === n}">${n}</button>`).join('')}</div></div>
     </div>
     <div class="card stack"><div class="card-head" style="margin:0"><div><h2>Szobák és termosztátok</h2><p>Beállított: a termosztáton. Tényleges: hőmérővel a szoba közepén, kb. 1 m magasan.</p></div></div>
       <div class="rooms-grid" id="rooms"></div></div>
@@ -797,15 +791,14 @@ function roomCardHtml(r, i) {
   const set = Number(r.set_temp), act = parseNum(r.actual_temp);
   const d = Number.isFinite(act) ? round1(act - set) : null;
   return `<div class="room-card" data-i="${i}">
-    <div class="rc-head"><span class="rc-num">${i + 1}</span><div class="rc-label"><input class="input" data-k="label" maxlength="40" value="${esc(r.label)}" placeholder="${i + 1}. szoba" aria-label="${i + 1}. szoba neve"></div></div>
-    <div class="quick">${ROOM_PRESETS.map(p => `<button type="button" data-preset="${p}">${p}</button>`).join('')}</div>
+    <div class="rc-head"><span class="rc-num">${i === 0 ? '🛋️' : i}</span><h3 class="rc-title">${roomName(i + 1)}</h3></div>
     <div class="temps">
       <div class="field"><span class="label">Beállított °C</span>
         <div class="stepper"><button type="button" data-step="-0.5" aria-label="csökkentés">−</button>
-        <input data-k="set_temp" inputmode="decimal" value="${nf1.format(set)}" aria-label="${i + 1}. szoba beállított hőmérséklet"><button type="button" data-step="0.5" aria-label="növelés">+</button></div></div>
+        <input data-k="set_temp" inputmode="decimal" value="${nf1.format(set)}" aria-label="${roomName(i + 1)} beállított hőmérséklet"><button type="button" data-step="0.5" aria-label="növelés">+</button></div></div>
       <div class="field"><span class="label">Tényleges °C</span>
         <div class="stepper"><button type="button" data-astep="-0.1" aria-label="csökkentés">−</button>
-        <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="pl. 19,8" aria-label="${i + 1}. szoba mért hőmérséklet"><button type="button" data-astep="0.1" aria-label="növelés">+</button></div></div>
+        <input data-k="actual_temp" inputmode="decimal" value="${esc(r.actual_temp)}" placeholder="pl. 19,8" aria-label="${roomName(i + 1)} mért hőmérséklet"><button type="button" data-astep="0.1" aria-label="növelés">+</button></div></div>
     </div>
     <div class="rc-delta lvl-${deltaLevel(d)}" data-delta><span>${d == null ? 'Add meg a mért értéket' : deltaSentence(d)}</span><b class="text-lvl">${d == null ? '' : fmtD(d) + ' °C'}</b></div>
   </div>`;
@@ -840,7 +833,7 @@ function mountEdit(root) {
   $('#room-count', form).addEventListener('click', e => {
     const b = e.target.closest('button[data-n]'); if (!b) return;
     const n = Number(b.dataset.n);
-    while (draft.rooms.length < n) draft.rooms.push({ label: ROOM_PRESETS[draft.rooms.length] && draft.rooms.length < 2 ? ROOM_PRESETS[draft.rooms.length] : '', set_temp: draft.rooms.at(-1)?.set_temp ?? 21, actual_temp: '' });
+    while (draft.rooms.length < n) draft.rooms.push({ set_temp: draft.rooms.at(-1)?.set_temp ?? 21, actual_temp: '' });
     draft.rooms.length = n;
     $$('#room-count button', form).forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.n) === n)));
     renderRooms();
@@ -848,8 +841,6 @@ function mountEdit(root) {
   roomsEl.addEventListener('click', e => {
     const card = e.target.closest('.room-card'); if (!card) return;
     const i = Number(card.dataset.i), r = draft.rooms[i];
-    const preset = e.target.closest('[data-preset]');
-    if (preset) { r.label = preset.dataset.preset; $('[data-k="label"]', card).value = r.label; return; }
     const step = e.target.closest('[data-step]');
     if (step) {
       r.set_temp = clamp(round1(Number(r.set_temp) + Number(step.dataset.step)), 10, 30);
@@ -866,7 +857,6 @@ function mountEdit(root) {
   roomsEl.addEventListener('input', e => {
     const card = e.target.closest('.room-card'); if (!card) return;
     const i = Number(card.dataset.i), k = e.target.dataset.k;
-    if (k === 'label') draft.rooms[i].label = e.target.value;
     if (k === 'actual_temp') { draft.rooms[i].actual_temp = e.target.value; updateDelta(i); }
     if (k === 'set_temp') { const v = parseNum(e.target.value); if (Number.isFinite(v)) { draft.rooms[i].set_temp = v; updateDelta(i); } }
   });
@@ -891,9 +881,9 @@ function mountEdit(root) {
     if (floorRaw && (!/^-?\d+$/.test(floorRaw) || Number(floorRaw) < -1 || Number(floorRaw) > 30)) problems.push('Az emelet −1 és 30 közötti egész szám legyen.');
     const rooms = draft.rooms.map((r, i) => {
       const set = Number(r.set_temp), act = parseNum(r.actual_temp);
-      if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${i + 1}. szoba: a beállított érték 10 és 30 °C között legyen.`);
-      if (!Number.isFinite(act) || act < 5 || act > 35) problems.push(`${i + 1}. szoba: add meg a mért értéket (5–35 °C).`);
-      return { label: r.label.trim(), set_temp: round1(set), actual_temp: round1(act) };
+      if (!Number.isFinite(set) || set < 10 || set > 30) problems.push(`${roomName(i + 1)}: a beállított érték 10 és 30 °C között legyen.`);
+      if (!Number.isFinite(act) || act < 5 || act > 35) problems.push(`${roomName(i + 1)}: add meg a mért értéket (5–35 °C).`);
+      return { label: roomName(i + 1), set_temp: round1(set), actual_temp: round1(act) };
     });
     const t = timeVal ? new Date(timeVal) : null;
     if (!t || Number.isNaN(t.getTime())) problems.push('Add meg a mérés időpontját.');

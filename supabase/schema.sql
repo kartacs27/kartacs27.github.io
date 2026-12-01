@@ -48,7 +48,7 @@ create table if not exists public.apartments (
 create table if not exists public.rooms (
   id            uuid primary key default gen_random_uuid(),
   apartment_id  uuid not null references public.apartments(id) on delete cascade,
-  position      smallint not null check (position between 1 and 6),
+  position      smallint not null check (position between 1 and 4),  -- 1 = nappali, 2..4 = 1..3. szoba
   label         text check (char_length(label) <= 40),
   set_temp      numeric(4,1) not null check (set_temp between 10 and 30),
   actual_temp   numeric(4,1) not null check (actual_temp between 5 and 35),
@@ -196,7 +196,7 @@ grant execute on function public.reset_password_with_code(text, text, text) to a
 -- ---------------------------------------------------------------------
 -- RPC: saját lakás adatainak mentése (létrehozás vagy felülírás)
 -- p = { first_name, orientation, floor, measured_at,
---       rooms: [{ label, set_temp, actual_temp }, ...] }
+--       rooms: [{ set_temp, actual_temp }, ...] }   (1. = nappali, utána 1..3. szoba)
 -- ---------------------------------------------------------------------
 
 create or replace function public.save_my_apartment(p jsonb)
@@ -223,8 +223,8 @@ begin
   end if;
 
   if jsonb_typeof(p -> 'rooms') is distinct from 'array'
-     or jsonb_array_length(p -> 'rooms') not between 1 and 6 then
-    raise exception 'A szobák száma 1 és 6 között legyen.';
+     or jsonb_array_length(p -> 'rooms') not between 1 and 4 then
+    raise exception 'A szobák száma 1 és 4 között legyen.';
   end if;
 
   insert into public.apartments (owner_id, apartment_no, first_name, orientation, floor, measured_at)
@@ -243,7 +243,7 @@ begin
   for r in select value from jsonb_array_elements(p -> 'rooms') loop
     i := i + 1;
     insert into public.rooms (apartment_id, position, label, set_temp, actual_temp)
-    values (v_id, i, nullif(trim(r ->> 'label'), ''),
+    values (v_id, i, case when i = 1 then 'Nappali' else (i - 1) || '. szoba' end,
             (r ->> 'set_temp')::numeric, (r ->> 'actual_temp')::numeric);
   end loop;
 

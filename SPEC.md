@@ -18,7 +18,7 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 | Fogalom | Jelentés |
 |---|---|
 | **Fekvés** | Merre néz a lakás. Négy érték: **Déli** (Hungária felé), **Keleti** (Lehel utca felé), **Nyugati** (Csata utca felé), **Északi** (Kartács utca felé). Saroklakás nincs, minden lakásnak pontosan egy fekvése van. |
-| **Termosztát / szoba** | Egy szoba, amelynek saját termosztátja van. A lakás szobaszáma = termosztátjainak száma. |
+| **Termosztát / szoba** | Egy helyiség saját termosztáttal. A lakás szobaszáma = termosztátjainak száma (1–4). A helyiségeket nem kell elnevezni: az első mindig a **Nappali**, a többi **1. szoba, 2. szoba, 3. szoba**. |
 | **Beállított hőmérséklet** | A termosztáton beállított érték (°C). |
 | **Tényleges hőmérséklet** | A szobában mért érték (°C). |
 | **Delta (Δ)** | `tényleges − beállított`. **Negatív**: hidegebb a beállítottnál (alulfűtött), **pozitív**: melegebb (túlfűtött). |
@@ -66,8 +66,7 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 | Keresztnév | szöveg | igen | Csak keresztnév. |
 | Fekvés | 4 nagy, ikonos gomb: Déli / Keleti / Nyugati / Északi, utcanévvel | igen | |
 | Emelet | szám | nem | Opcionális, de segít az elemzésben (legfelső és legalsó szint). |
-| Szobák (termosztátok) száma | választó, 1–6 | igen | Ennyi szoba-kártya jelenik meg. |
-| Szobánként: megnevezés | szöveg vagy gyors választás (nappali, hálószoba, gyerekszoba…) | nem | Alapértelmezés: „1. szoba”, „2. szoba” … |
+| Szobák (termosztátok) száma | választó, 1–4 | igen | 1 szobás = nappali; 2 szobás = nappali + 1. szoba; 3 szobás = nappali + 1–2. szoba; 4 szobás = nappali + 1–3. szoba. A helyiségek neve rögzített, nem kell megadni. |
 | Szobánként: beállított hőmérséklet | °C, 0,5-ös lépték, 10–30 | igen | +/− gombokkal is állítható (mobilon kényelmes). |
 | Szobánként: tényleges hőmérséklet | °C, 0,1-es lépték, 5–35 | igen | |
 | Mérés időpontja | dátum + idő | igen | Alapértelmezés: most. |
@@ -93,7 +92,7 @@ Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva
    - a szobák hány százaléka hidegebb 1 °C-nál többel a beállítottnál.
 2. **Iránytű-diagram:** az épület sematikus felülnézete a négy utcanévvel. Mindegyik oldal az ottani átlagos
    Δ szerint színeződik, és ráírva az átlagos Δ és a lakásszám. Kattintásra az adott fekvés dashboardjára visz.
-3. **Hőtérkép – fekvés × szobaszám:** sorok a fekvések, oszlopok a szobaszámok (1, 2, 3, 4+). A cellákban
+3. **Hőtérkép – fekvés × szobaszám:** sorok a fekvések, oszlopok a szobaszámok (1, 2, 3, 4). A cellákban
    az átlagos Δ és a minta mérete (n). Ebből látszik, hogy a probléma a tájolástól vagy a lakásmérettől függ-e.
 4. **Átlagos Δ fekvésenként:** vízszintes, 0 körül divergáló oszlopdiagram, hibasávval (min–max).
 5. **Átlagos Δ szobaszám szerint:** ugyanilyen diagram, a lakások szobaszáma szerint csoportosítva.
@@ -108,7 +107,7 @@ Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva
 
 1. **KPI-csempék:** lakások, szobák, átlagos Δ, és ennek eltérése a házátlagtól („0,8 °C-kal hidegebb, mint a házátlag”).
 2. **Átlagos Δ szobaszám szerint** ezen a fekvésen belül.
-3. **Átlagos Δ szobatípus szerint** (nappali, hálószoba…), ha a lakók megnevezték a szobákat.
+3. **Átlagos Δ helyiség szerint** (nappali, 1. szoba, 2. szoba, 3. szoba).
 4. **Lakáslista kártyákon / táblázatban**, átlagos Δ szerint rendezve. Soronként: lakásszám, keresztnév,
    emelet, szobaszám, átlagos Δ, és szobánként egy kis színes „pötty-sor”. Kattintásra lenyílik a lakás
    részletes táblázata:
@@ -121,8 +120,8 @@ Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva
 
 #### c) Szobaszám szerint
 
-Külön kártya az 1, 2, 3 és 4+ szobás lakásoknak, fekvésre szűrhetően. Kártyánként szobánkénti bontás
-(1. szoba, 2. szoba …, a lakók által rögzített sorrendben) és egy „Lakás átlag” sor:
+Külön kártya az 1, 2, 3 és 4 szobás lakásoknak, fekvésre szűrhetően. Kártyánként szobánkénti bontás
+(Nappali, 1. szoba, 2. szoba, 3. szoba) és egy „Lakás átlag” sor:
 
 | Szoba | Lakás | Átl. beállított | Max beállított | Átl. tényleges | Átl. Δ | Min Δ | Max Δ |
 |---|---|---|---|---|---|---|---|
@@ -210,7 +209,7 @@ rooms
   id (uuid, PK)
   apartment_id (→ apartments.id, törlődik a lakással)
   position (sorszám)
-  label (szöveg)
+  label (szöveg: 'Nappali' vagy 'N. szoba', a sorszámból képezve)
   set_temp (numeric, °C)
   actual_temp (numeric, °C)
   delta (számolt: actual_temp − set_temp)
