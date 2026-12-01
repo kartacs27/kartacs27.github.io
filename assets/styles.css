@@ -503,3 +503,12 @@ table.list-table tr.total td { border-top: 10px solid var(--bg-elev); }
 .heat td.low { opacity: .5; }
 .heat th .ori-cell { font-size: 12px; }
 @media (max-width: 520px) { .form-row-2 { grid-template-columns: 1fr; } }
+
+/* ============================ Share / QR ============================ */
+.qr-box { display: grid; place-items: center; padding: 14px; background: #fff; border-radius: 16px; border: 1px solid var(--border); width: fit-content; margin: 0 auto; }
+.qr-box svg, .qr-mini svg { display: block; }
+.share-url { text-align: center; font-size: 13px; color: var(--text-2); word-break: break-all; }
+.share-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; }
+.qr-mini { background: #fff; border-radius: 12px; padding: 6px; border: 1px solid var(--border); }
+@media (max-width: 640px) { .share-card { grid-template-columns: 1fr; text-align: center; justify-items: center; } }
+@media (max-width: 480px) { .hide-sm { display: none; } }

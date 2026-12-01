@@ -22,7 +22,6 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 | **Beállított hőmérséklet** | A termosztáton beállított érték (°C). |
 | **Tényleges hőmérséklet** | A szobában mért érték (°C). |
 | **Delta (Δ)** | `tényleges − beállított`. **Negatív**: hidegebb a beállítottnál (alulfűtött), **pozitív**: melegebb (túlfűtött). |
-| **Reggeli mérés** | 9:00 előtt rögzített mérés. Csak ezek összehasonlíthatók egymással (lásd 6. pont). |
 
 ## 3. Szerepkörök
 
@@ -44,7 +43,7 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 - **Később:** belépés lakásszám + jelszóval, bármikor, bármelyik eszközről. A böngésző bejelentkezve tartja a lakót.
 - **Foglalt lakásszám:** ha valaki olyan lakásszámmal regisztrálna, ami már létezik, hibaüzenetet kap
   („Ez a lakás már regisztrált. Ha a tiéd, használd az »Elfelejtett jelszó« funkciót.”).
-- A belépő és a regisztrációs oldalon kiemelt figyelmeztetés: **„Kérünk, reggel 9 óra előtt mérj és rögzíts!”**
+- A regisztrációs oldalon egy rövid tipp: ha lehet, reggel mérj (napsütés nélkül). Ez csak javaslat, máshol nem jelenik meg, és nem korlátozza a rögzítést.
 
 ### 4.2 Elfelejtett jelszó
 
@@ -72,8 +71,6 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 | Mérés időpontja | dátum + idő | igen | Alapértelmezés: most. |
 
 - A delta minden szoba mellett **azonnal** megjelenik, színkóddal és rövid szöveggel („2,5 °C-kal hidegebb”).
-- A rögzítő felület tetején figyelmeztető sáv: **„A mérést reggel 9 óra előtt végezd, hogy az adatok összehasonlíthatók legyenek.”**
-- Ha a megadott mérési időpont 9:00 utáni, mentés előtt külön figyelmeztetés jelenik meg (a mentés engedélyezett, de a mérés „nem reggeli” jelölést kap).
 - Lakásonként **egy aktuális mérés** van, amit a lakó bármikor felülírhat (újramérés).
 - Mentéskor ellenőrzés: kötelező mezők és értéktartományok.
 
@@ -81,7 +78,6 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 
 Navigáció felül fülekkel: **Összesítő · Déli · Keleti · Nyugati · Északi · Szobaszám szerint · Lista · Saját lakásom**.
 A „Saját lakásom” fül belépés nélkül „Belépés / Regisztráció” gombként jelenik meg.
-Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva).
 
 #### a) Összesítő dashboard
 
@@ -153,6 +149,14 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
   | 0,5 < Δ < 1,5 | narancs |
   | Δ ≥ 1,5 | piros (túlfűtött) |
 
+
+### 4.6 Megosztás QR-kóddal
+
+- A fejlécben **„📱 Megosztás”** gomb, az összesítő alján egy megosztás-kártya.
+- A megnyíló ablakban: QR-kód az oldal linkjével, **Link másolása**, **QR-kód letöltése** (PNG),
+  **Plakát nyomtatása** (A4: cím, rövid felhívás, nagy QR-kód, 3 lépéses útmutató, link) a lépcsőházi hirdetőtáblára.
+- A QR-kód a böngészőben készül (beépített könyvtár, nincs külső szolgáltatás).
+
 ## 5. Megjelenés („fancy”)
 
 - Modern, letisztult felület: kártyák, lekerekített sarkok, finom árnyékok, sima animációk
@@ -163,9 +167,8 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
 - Magyar felület, magyar számformátum (tizedesvessző, °C).
 - Üres állapotok kezelése: amíg kevés az adat, a dashboard ezt barátságosan jelzi („Még csak 3 lakás töltötte ki…”).
 
-## 6. Mérési útmutató (a rögzítő oldalon megjelenítve)
+## 6. Mérési útmutató (a rögzítő oldalon, lenyitható)
 
-- **Reggel, 9:00 előtt** mérj, lehetőleg mindenki nagyjából ugyanakkor. Délután a napsütés torzítja az eredményt.
 - A termosztát legalább 2 órája (éjszaka óta) ugyanarra az értékre legyen állítva.
 - A hőmérőt a szoba közepén, kb. 1 m magasan helyezd el, ablaktól, radiátortól és közvetlen napfénytől távol.
 - A termosztát saját kijelzőjén mutatott értéket **ne** használd tényleges hőmérsékletként.
@@ -199,7 +202,6 @@ apartments
   orientation ('S' | 'E' | 'W' | 'N')
   floor (szám, opcionális)
   measured_at (időbélyeg)
-  is_morning (számolt: measured_at helyi idő szerint 9:00 előtt)
   created_at, updated_at
 
 recovery_codes   -- nem olvasható kliensről

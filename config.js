@@ -11,6 +11,4 @@ window.FUTES_CONFIG = {
   // Kihez forduljon a lakó, ha a helyreállító kódja is elveszett.
   adminContact: 'a felmérés szervezőjét',
 
-  // Eddig az óráig (helyi idő) számít a mérés reggelinek.
-  morningHour: 9,
 };

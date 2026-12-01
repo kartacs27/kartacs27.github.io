@@ -3,7 +3,6 @@
 // =====================================================================
 
 const CFG = window.FUTES_CONFIG || {};
-const MORNING_HOUR = CFG.morningHour ?? 9;
 const params = new URLSearchParams(location.search);
 const DEMO = !CFG.supabaseAnonKey || params.has('demo');
 
@@ -61,9 +60,6 @@ function deltaSentence(d) {
 }
 const pill = (d, extra = '') => `<span class="pill lvl-${deltaLevel(d)} ${extra}">${fmtD(d)} °C</span>`;
 
-const hourFmt = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Budapest' });
-const budapestHour = iso => Number(hourFmt.format(new Date(iso)));
-const isMorning = iso => budapestHour(iso) < MORNING_HOUR;
 const dtFmt = new Intl.DateTimeFormat('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Budapest' });
 const fmtDateTime = iso => dtFmt.format(new Date(iso));
 const toLocalInput = d => {
@@ -271,12 +267,11 @@ const state = {
   api: null,
   apts: [],
   me: null, // bejelentkezett lakásszám
-  morningOnly: (() => { try { return localStorage.getItem('futes-morning-only') !== '0'; } catch { return true; } })(),
   loaded: false,
   loadError: null,
 };
 const myApt = () => state.apts.find(a => a.apartment_no === state.me) || null;
-const visibleApts = () => (state.morningOnly ? state.apts.filter(a => isMorning(a.measured_at)) : state.apts);
+const visibleApts = () => state.apts;
 
 async function reload() {
   try {
@@ -339,9 +334,10 @@ function showRecoveryCode(code, then) {
   });
 }
 
-const morningBanner = (extra = '') => `
-  <div class="banner"><span class="ico">⏰</span><div><strong>Reggel, ${MORNING_HOUR}:00 előtt mérj és rögzíts!</strong>
-  Csak így hasonlíthatók össze a lakások – délután a napsütés torzítja az eredményt. ${extra}</div></div>`;
+// Csak a regisztrációnál jelenik meg – javaslat, nem kötelező.
+const measureTip = () => `
+  <div class="banner info"><span class="ico">💡</span><div><strong>Tipp:</strong> ha teheted, reggel mérj, amikor még nem süt be a nap –
+  így jobban összehasonlíthatók a lakások.</div></div>`;
 
 function legendHtml() {
   return `<div class="legend">
@@ -501,19 +497,12 @@ function aptItem(a, open = false) {
   return `<details class="apt ${mine ? 'mine' : ''}" ${open ? 'open' : ''}>
     <summary><div class="apt-no">${esc(a.apartment_no)}</div>
       <div class="apt-who"><b>${esc(a.first_name)} ${mine ? '<span class="tag me">te</span>' : ''}</b>
-        <span>${a.floor != null ? `${floorLabel(a.floor)} · ` : ''}${a.rooms.length} szoba · ${fmtDateTime(a.measured_at)}${isMorning(a.measured_at) ? '' : ' · <span class="tag warn">délutáni</span>'}</span></div>
+        <span>${a.floor != null ? `${floorLabel(a.floor)} · ` : ''}${a.rooms.length} szoba · ${fmtDateTime(a.measured_at)}</span></div>
       <div class="dots">${a.rooms.map(r => `<span class="dot-lvl lvl-${deltaLevel(r.delta)}" title="${esc(r.label)}: ${fmtD(r.delta)}"></span>`).join('')}</div>
       ${pill(d)}
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
     </summary>
     <div class="apt-body">${roomTable(a)}</div></details>`;
-}
-
-function morningToggle() {
-  const total = state.apts.length;
-  const excluded = state.apts.filter(a => !isMorning(a.measured_at)).length;
-  return `<label class="switch"><input type="checkbox" id="morning-only" ${state.morningOnly ? 'checked' : ''}><span class="track"></span>
-    Csak reggeli mérések (${MORNING_HOUR}:00 előtt)${excluded ? ` <span class="muted small">· ${state.morningOnly ? `${excluded} kihagyva` : `${excluded} délutáni is`} / ${total}</span>` : ''}</label>`;
 }
 
 // ---------------------------------------------------------------------
@@ -532,8 +521,7 @@ function viewOverview() {
   if (!state.apts.length) {
     return `<div class="stack fade-in">
       <div class="card empty"><div class="em-ico">🌡️</div><h2>Még senki sem rögzített adatot</h2>
-      <p class="muted">Légy te az első! Regisztrálj a lakásszámoddal, és add meg a termosztátjaid beállított és mért értékét.</p>${cta}</div>
-      ${morningBanner()}</div>`;
+      <p class="muted">Légy te az első! Regisztrálj a lakásszámoddal, és add meg a termosztátjaid beállított és mért értékét.</p>${cta}</div></div>`;
   }
 
   const byFloor = [...new Set(apts.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x).map(f => {
@@ -545,7 +533,7 @@ function viewOverview() {
     <div class="hero"><div><div class="eyebrow">Összesítő</div><h1>Hogyan fűt a ház?</h1>
       <p class="lead">A termosztáton beállított és a szobában mért hőmérséklet különbsége (Δ = tényleges − beállított). Negatív: hidegebb, pozitív: melegebb a beállítottnál.</p></div>
       <div class="toolbar">${cta}</div></div>
-    <div class="toolbar" style="justify-content:space-between">${morningToggle()}${legendHtml()}</div>
+    <div class="toolbar" style="justify-content:flex-end">${legendHtml()}</div>
     ${apts.length ? `
     <div class="grid-kpi">
       ${kpi('Kitöltött lakások', countSpan(s.apts), `${s.rooms} termosztát`, 'var(--accent)')}
@@ -566,7 +554,10 @@ function viewOverview() {
     </div>
     <div class="card scatter"><div class="card-head"><div><h2>Minden termosztát egy ponton</h2><p>A szaggatott vonalon egyezik a beállított és a mért érték. Alatta hidegebb, felette melegebb a szoba.</p></div></div>${scatter(apts)}</div>
     <div class="card"><div class="card-head"><div><h2>Összesítő táblázat</h2><p>Szobánként súlyozott átlagok (°C)</p></div></div>${summaryTable(apts)}</div>
-    ` : `<div class="card empty"><div class="em-ico">🌅</div><h2>Nincs reggeli mérés</h2><p class="muted">Kapcsold ki a „Csak reggeli mérések” szűrőt, hogy minden adatot láss.</p></div>`}
+    <div class="card share-card"><div class="qr-mini">${window.qrcode ? qrSvg(shareUrl(), 96) : ''}</div>
+      <div><h2>Minél több lakás, annál pontosabb a kép</h2><p class="muted">Oszd meg a linket vagy a QR-kódot a szomszédokkal, vagy nyomtass plakátot a lépcsőházba.</p></div>
+      <button class="btn btn-primary" data-share>📱 Megosztás</button></div>
+    ` : ''}
   </div>`;
 }
 
@@ -594,7 +585,7 @@ function viewOrientation(o) {
     <div class="hero"><div><div class="eyebrow"><span class="ori-dot" style="--c:var(--ori-${o.key})"></span>Fekvés</div>
       <h1>${o.name} lakások</h1><p class="lead">${o.street} néző lakások. ${inO.length ? `A lakások emelet szerint, fentről lefelé.` : ''}</p></div>
       <div class="toolbar">${s.delta != null ? pill(s.delta, 'lg') : ''}</div></div>
-    <div class="toolbar" style="justify-content:space-between">${morningToggle()}${legendHtml()}</div>
+    <div class="toolbar" style="justify-content:flex-end">${legendHtml()}</div>
     ${inO.length ? `
     <div class="grid-kpi">
       ${kpi('Lakások', countSpan(s.apts), `${apts.length} lakásból`, `var(--ori-${o.key})`)}
@@ -609,7 +600,7 @@ function viewOrientation(o) {
     <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div></div>${divergingBars(floorItems)}</div>
     <div class="card"><div class="card-head"><div><h2>Lakások</h2><p>Kattints egy lakásra a szobánkénti adatokért. A pöttyök a szobák.</p></div></div>
       <div class="apt-list">${sorted.map(a => aptItem(a)).join('')}</div></div>
-    ` : `<div class="card empty"><div class="em-ico">🧭</div><h2>Ebből a fekvésből még nincs ${state.morningOnly ? 'reggeli ' : ''}adat</h2>
+    ` : `<div class="card empty"><div class="em-ico">🧭</div><h2>Ebből a fekvésből még nincs adat</h2>
       <p class="muted">Ha ${o.name.toLowerCase()} fekvésű lakásban laksz, rögzítsd elsőként!</p>
       <a class="btn btn-primary" href="${state.me ? '#/szerkesztes' : '#/regisztracio'}">Lakás rögzítése</a></div>`}
   </div>`;
@@ -676,7 +667,7 @@ function viewRoomCounts(o) {
   return `<div class="stack fade-in">
     <div class="hero"><div><div class="eyebrow">Szobaszám szerint</div><h1>1, 2, 3 és 4 szobás lakások</h1>
       <p class="lead">Lakásméretenként a beállított és a tényleges hőmérséklet, helyiségenkénti bontásban: nappali, 1. szoba, 2. szoba, 3. szoba.</p></div></div>
-    <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/szobaszam', o)}${morningToggle()}</div>
+    <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/szobaszam', o)}</div>
     ${!o && apts.length ? `<div class="card"><div class="card-head"><div><h2>Összesítő fekvésenként</h2><p>Minden lakás, helyiségenkénti átlagos Δ-val (°C)</p></div></div>${oriSummaryTable(apts, MAX_ROOMS)}</div>` : ''}
     ${cards}</div>`;
 }
@@ -707,7 +698,7 @@ function viewList(o) {
     const mine = a.apartment_no === state.me;
     return group + `<tr class="${mine ? 'me' : ''}">
       <td class="num">${a.rooms.length}</td>
-      <td><b>${esc(a.apartment_no)}</b> ${mine ? '<span class="tag me">te</span>' : ''}${isMorning(a.measured_at) ? '' : ' <span class="tag warn">délutáni</span>'}</td>
+      <td><b>${esc(a.apartment_no)}</b> ${mine ? '<span class="tag me">te</span>' : ''}</td>
       <td>${esc(a.first_name)}</td><td class="num">${a.floor == null ? '–' : a.floor === 0 ? 'fsz.' : a.floor}</td>
       ${cols.map(i => {
         const r = a.rooms[i - 1];
@@ -720,7 +711,7 @@ function viewList(o) {
   return `<div class="stack fade-in">
     <div class="hero"><div><div class="eyebrow">Lista</div><h1>Minden lakás egy táblázatban</h1>
       <p class="lead">Sorrend: fekvés, azon belül szobaszám, majd lakásszám. Szobánként: beállított → tényleges (°C) és az eltérés. Minden fekvés végén összesítő sor (átlagok).</p></div></div>
-    <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/lista', o)}${morningToggle()}</div>
+    <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/lista', o)}</div>
     <div class="card">${apts.length ? `<div class="table-wrap"><table class="data list-table"><thead><tr>
       <th class="num">Szoba&shy;szám</th><th>Lakás</th><th>Név</th><th class="num">Emelet</th>
       ${cols.map(i => `<th>${roomName(i)}</th>`).join('')}<th class="num">Átl. Δ</th></tr></thead>
@@ -732,13 +723,13 @@ function viewMine() {
     return `<div class="auth-wrap fade-in"><div class="card auth-card stack">
       <div><h1>Saját lakásom</h1><p class="muted">A saját adataid szerkesztéséhez lépj be a lakásszámoddal és a jelszavaddal.</p></div>
       <a class="btn btn-primary btn-lg btn-block" href="#/belepes">Belépés</a>
-      <a class="btn btn-block" href="#/regisztracio">Első alkalom? Regisztráció</a></div>${morningBanner()}</div>`;
+      <a class="btn btn-block" href="#/regisztracio">Első alkalom? Regisztráció</a></div></div>`;
   }
   const a = myApt();
   if (!a) {
     return `<div class="stack fade-in"><div class="card empty"><div class="em-ico">🏠</div><h2>Szia, ${esc(state.me)}!</h2>
       <p class="muted">Még nem adtad meg a lakásod adatait.</p><a class="btn btn-primary btn-lg" href="#/szerkesztes">Adatok megadása</a></div>
-      ${morningBanner()}${accountCard()}</div>`;
+      ${accountCard()}</div>`;
   }
   const d = aptDelta(a);
   const sameOri = state.apts.filter(x => x.orientation === a.orientation).sort((x, y) => aptDelta(x) - aptDelta(y));
@@ -751,7 +742,7 @@ function viewMine() {
       <h1>${esc(a.apartment_no)} · ${esc(a.first_name)}</h1>
       <p class="muted"><span class="ori-cell" style="--c:var(--ori-${a.orientation})"><span class="ori-dot"></span>${ORI[a.orientation].name}</span> (${ORI[a.orientation].street})
         ${a.floor != null ? ` · ${floorLabel(a.floor)}` : ''} · ${a.rooms.length} szoba</p>
-      <p class="muted small">Mérve: ${fmtDateTime(a.measured_at)} ${isMorning(a.measured_at) ? '<span class="tag">reggeli</span>' : '<span class="tag warn">nem reggeli – nem számít bele a reggeli összesítőbe</span>'}</p>
+      <p class="muted small">Mérve: ${fmtDateTime(a.measured_at)}</p>
       <div class="toolbar" style="margin-top:6px"><a class="btn btn-primary" href="#/szerkesztes">✏️ Adatok módosítása / újramérés</a></div></div>
       <div class="big-delta lvl-${deltaLevel(d)}"><div class="v">${fmtD(d)}</div><div class="l">°C átlagos eltérés</div></div></div></div>
     <div class="rank-list">
@@ -792,7 +783,6 @@ function viewEdit() {
   return `<form class="stack fade-in" id="edit-form" novalidate>
     <div class="hero"><div><div class="eyebrow">${draft.existing ? 'Módosítás / újramérés' : 'Új rögzítés'}</div><h1>Lakás ${esc(state.me)}</h1>
       <p class="lead">Add meg a lakásod adatait, majd szobánként a termosztáton beállított és a hőmérővel mért értéket.</p></div></div>
-    ${morningBanner('Ha most nem reggel van, inkább holnap reggel mérj!')}
     <div class="card stack">
       <h2>A lakás</h2>
       <div class="form-row-2">
@@ -811,11 +801,9 @@ function viewEdit() {
     <div class="card stack"><div class="card-head" style="margin:0"><div><h2>Szobák és termosztátok</h2><p>Beállított: a termosztáton. Tényleges: hőmérővel a szoba közepén, kb. 1 m magasan.</p></div></div>
       <div class="rooms-grid" id="rooms"></div></div>
     <div class="card stack">
-      <div class="field"><label for="f-time">Mérés időpontja</label><input class="input" id="f-time" type="datetime-local" value="${draft.measured_at}" required>
-        <div id="time-warn"></div></div>
+      <div class="field"><label for="f-time">Mérés időpontja</label><input class="input" id="f-time" type="datetime-local" value="${draft.measured_at}" required></div>
       <details class="small muted"><summary style="cursor:pointer;font-weight:700">Mérési útmutató</summary>
         <ul style="margin:8px 0 0;padding-left:18px">
-          <li>Reggel, ${MORNING_HOUR}:00 előtt mérj – lehetőleg mindenki nagyjából ugyanakkor.</li>
           <li>A termosztát legalább 2 órája (éjszaka óta) ugyanarra az értékre legyen állítva.</li>
           <li>A hőmérőt a szoba közepére, kb. 1 m magasra tedd, ablaktól, radiátortól és napfénytől távol, és várj 10 percet.</li>
           <li>A termosztát saját kijelzőjén mutatott értéket ne használd tényleges hőmérsékletként.</li></ul></details>
@@ -862,12 +850,6 @@ function mountEdit(root) {
     const a = avg(ds);
     $('#save-sum').innerHTML = ds.length ? `Lakás átlaga: <b class="text-lvl lvl-${deltaLevel(a)}">${fmtD(a)} °C</b> · ${ds.length}/${draft.rooms.length} szoba kész` : `${draft.rooms.length} szoba`;
   };
-  const updateTimeWarn = () => {
-    const v = $('#f-time').value;
-    const t = v ? new Date(v) : null;
-    $('#time-warn').innerHTML = t && !Number.isNaN(t.getTime()) && !isMorning(t.toISOString())
-      ? `<div class="banner" style="margin-top:8px"><span class="ico">⚠️</span><div>Ez <b>nem reggeli</b> időpont. A mérést elmentheted, de a reggeli összesítőkbe nem számít bele.</div></div>` : '';
-  };
 
   $('#room-count', form).addEventListener('click', e => {
     const b = e.target.closest('button[data-n]'); if (!b) return;
@@ -905,7 +887,6 @@ function mountEdit(root) {
       e.target.value = nf1.format(draft.rooms[i].set_temp);
     }
   });
-  $('#f-time', form).addEventListener('input', updateTimeWarn);
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -928,10 +909,6 @@ function mountEdit(root) {
     if (problems.length) { err.innerHTML = problems.map(esc).join('<br>'); err.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
 
     const iso = t.toISOString();
-    if (!isMorning(iso)) {
-      const ok = await confirmDialog('Nem reggeli mérés', `A megadott időpont (${fmtDateTime(iso)}) ${MORNING_HOUR}:00 utáni. Az összehasonlíthatóság miatt kérünk, inkább reggel mérj. Ha most mented, a mérés „nem reggeli” jelölést kap, és a reggeli összesítőkbe nem számít bele.`, 'Mentés így is', 'Inkább reggel mérek');
-      if (!ok) return;
-    }
     const btn = $('#btn-save'); btn.disabled = true; btn.textContent = 'Mentés…';
     try {
       await state.api.save({ first_name, orientation, measured_at: iso, rooms });
@@ -944,12 +921,11 @@ function mountEdit(root) {
   });
 
   renderRooms();
-  updateTimeWarn();
 }
 
 // ------------------------------ Belépés / regisztráció ------------------------------
 function viewLogin() {
-  return `<div class="auth-wrap fade-in">${morningBanner()}
+  return `<div class="auth-wrap fade-in">
     <form class="card auth-card form-grid" id="login-form" novalidate>
       <div><h1>Belépés</h1><p class="muted">A dashboard belépés nélkül is látható – belépni a saját adataid szerkesztéséhez kell.</p></div>
       <div class="field"><label for="l-apt">Lakásszám</label><input class="input" id="l-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required></div>
@@ -960,7 +936,7 @@ function viewLogin() {
     </form></div>`;
 }
 function viewRegister() {
-  return `<div class="auth-wrap fade-in">${morningBanner()}
+  return `<div class="auth-wrap fade-in">${measureTip()}
     <form class="card auth-card form-grid" id="reg-form" novalidate>
       <div><h1>Regisztráció</h1><p class="muted">A lakásszámod lesz az azonosítód. Lakásonként egy regisztráció lehetséges.</p></div>
       <div class="field"><label for="r-apt">Lakásszám</label><input class="input" id="r-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required>
@@ -1079,13 +1055,76 @@ async function logout() {
 }
 
 // ---------------------------------------------------------------------
+// Megosztás: link + QR-kód (letöltés, nyomtatható plakát)
+// ---------------------------------------------------------------------
+const shareUrl = () => CFG.publicUrl || (location.origin + location.pathname);
+function makeQr(text) {
+  const qr = window.qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr;
+}
+function qrSvg(text, px = 240) {
+  const svg = makeQr(text).createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  return svg.replace('<svg ', `<svg width="${px}" height="${px}" role="img" aria-label="QR-kód az oldal linkjével" `);
+}
+function qrPngDataUrl(text, size = 1024) {
+  const qr = makeQr(text), n = qr.getModuleCount(), margin = 4, cell = Math.floor(size / (n + margin * 2));
+  const c = document.createElement('canvas');
+  c.width = c.height = cell * (n + margin * 2);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect((k + margin) * cell, (r + margin) * cell, cell, cell);
+  return c.toDataURL('image/png');
+}
+function printPoster() {
+  const url = shareUrl();
+  const w = window.open('', '_blank');
+  if (!w) { toast('A böngésző letiltotta az új ablakot.', 'error'); return; }
+  w.document.write(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>Fűtés-felmérés – plakát</title>
+    <style>@page{size:A4;margin:18mm}body{font-family:Manrope,system-ui,sans-serif;color:#0f172a;text-align:center;margin:0;background:#fff}
+    h1{font-size:44px;margin:10px 0 6px}p{font-size:20px;line-height:1.45;margin:8px auto;max-width:560px}
+    .qr svg{width:340px;height:340px;margin:22px auto;display:block}.url{font-family:monospace;font-size:16px;color:#475569;word-break:break-all}
+    .steps{text-align:left;max-width:520px;margin:18px auto;font-size:18px}.steps li{margin:6px 0}</style></head><body>
+    <div style="font-size:64px">🌡️</div><h1>Fűtés-felmérés</h1>
+    <p>Hideg van nálad, pedig a termosztát mást mutat? Mérjük fel közösen, melyik lakásban mekkora az eltérés!</p>
+    <div class="qr">${qrSvg(url, 340)}</div>
+    <ol class="steps"><li>Olvasd be a QR-kódot a telefonoddal.</li><li>Regisztrálj a lakásszámoddal (pl. 504) és egy jelszóval.</li>
+    <li>Add meg szobánként a termosztáton beállított és a hőmérővel mért értéket.</li></ol>
+    <p class="url">${esc(url)}</p>
+    <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+function openShare() {
+  const url = shareUrl();
+  if (!window.qrcode) { toast('A QR-kód most nem érhető el.', 'error'); return; }
+  openDialog(`<h2>📱 Oszd meg a szomszédokkal</h2>
+    <p class="muted">Olvassák be a QR-kódot a telefonjukkal, vagy küldd el nekik a linket.</p>
+    <div class="qr-box">${qrSvg(url, 240)}</div>
+    <div class="share-url mono">${esc(url)}</div>
+    <div class="toolbar" style="justify-content:center">
+      <button class="btn btn-sm" id="sh-copy">🔗 Link másolása</button>
+      <button class="btn btn-sm" id="sh-png">⬇️ QR-kód letöltése</button>
+      <button class="btn btn-sm" id="sh-print">🖨️ Plakát nyomtatása</button>
+    </div>
+    <div class="dlg-actions"><button class="btn btn-primary" id="sh-close">Bezárás</button></div>`, d => {
+    $('#sh-close', d).onclick = closeDialog;
+    $('#sh-copy', d).onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Link a vágólapon.'); } catch { toast('Nem sikerült másolni.', 'error'); } };
+    $('#sh-png', d).onclick = () => { const a = document.createElement('a'); a.href = qrPngDataUrl(url); a.download = 'futes-felmeres-qr.png'; a.click(); };
+    $('#sh-print', d).onclick = printPoster;
+  });
+}
+
+// ---------------------------------------------------------------------
 // Fejléc, navigáció, router
 // ---------------------------------------------------------------------
 function renderAccount() {
-  $('#account').innerHTML = state.me
+  const share = `<button class="btn btn-sm btn-ghost" id="hdr-share" title="Megosztás QR-kóddal" aria-label="Megosztás QR-kóddal">📱<span class="hide-sm"> Megosztás</span></button>`;
+  $('#account').innerHTML = share + (state.me
     ? `<a class="chip-apt" href="#/sajat" title="Saját lakásom">${esc(state.me)}</a><button class="btn btn-sm btn-ghost" id="hdr-logout">Kilépés</button>`
-    : `<a class="btn btn-sm" href="#/belepes">Belépés</a>`;
+    : `<a class="btn btn-sm" href="#/belepes">Belépés</a>`);
   const b = $('#hdr-logout'); if (b) b.onclick = logout;
+  $('#hdr-share').onclick = openShare;
 }
 function renderTabs(current) {
   const tabs = [
@@ -1124,16 +1163,11 @@ function route() {
 
   animateNumbers(app); animateBars(app);
   mountEdit(app); mountAuth(app); mountAccountButtons(app);
+  $$('[data-share]', app).forEach(el => { el.onclick = openShare; });
   $$('[data-href]', app).forEach(el => {
     const go = () => { location.hash = el.dataset.href; };
     el.addEventListener('click', go);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-  });
-  const mo = $('#morning-only', app);
-  if (mo) mo.addEventListener('change', () => {
-    state.morningOnly = mo.checked;
-    try { localStorage.setItem('futes-morning-only', mo.checked ? '1' : '0'); } catch { /* ok */ }
-    route();
   });
 }
 
