@@ -80,7 +80,7 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 
 ### 4.4 Dashboardok
 
-Navigáció felül fülekkel: **Összesítő · Déli · Keleti · Nyugati · Északi · Saját lakásom**.
+Navigáció felül fülekkel: **Összesítő · Déli · Keleti · Nyugati · Északi · Szobaszám szerint · Lista · Saját lakásom**.
 A „Saját lakásom” fül belépés nélkül „Belépés / Regisztráció” gombként jelenik meg.
 Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva).
 
@@ -119,7 +119,20 @@ Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva
    | Hálószoba | 21,0 | 20,6 | **−0,4** |
    | **Lakás átlaga** | 21,5 | 20,05 | **−1,45** |
 
-#### c) Saját lakásom
+#### c) Szobaszám szerint
+
+Külön kártya az 1, 2, 3 és 4+ szobás lakásoknak, fekvésre szűrhetően. Kártyánként szobánkénti bontás
+(1. szoba, 2. szoba …, a lakók által rögzített sorrendben) és egy „Lakás átlag” sor:
+
+| Szoba | Lakás | Átl. beállított | Max beállított | Átl. tényleges | Átl. Δ | Min Δ | Max Δ |
+|---|---|---|---|---|---|---|---|
+
+#### d) Lista
+
+Minden lakás egy táblázatban, **fekvés, azon belül szobaszám, majd lakásszám** szerint rendezve, fekvésenkénti
+csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként „beállított → tényleges” és Δ, lakásátlag Δ.
+
+#### e) Saját lakásom
 
 - A saját lakás részletes táblázata, és hogy hol áll a lakás a saját fekvésén és a házon belül
   („a déli lakások közül a 3. leghidegebb”).

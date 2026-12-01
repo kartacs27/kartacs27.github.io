@@ -609,6 +609,92 @@ function viewOrientation(o) {
   </div>`;
 }
 
+// ------------------------------ Szobaszám szerinti bontás ------------------------------
+function oriFilterChips(base, current) {
+  const items = [['', 'Minden fekvés', '']].concat(ORI_ORDER.map(o => [ORI[o].slug, ORI[o].name, `<span class="ori-dot" style="--c:var(--ori-${o})"></span>`]));
+  return `<div class="chips">${items.map(([slug, label, ico]) =>
+    `<a class="chip" href="${base}${slug ? '/' + slug : ''}" ${slug === (current ? current.slug : '') ? 'aria-current="page"' : ''}>${ico}${label}</a>`).join('')}</div>`;
+}
+
+function bucketTable(list, b) {
+  const maxPos = b >= 4 ? Math.max(4, ...list.map(a => a.rooms.length)) : b;
+  const row = (label, rooms, apts, cls = '') => {
+    if (!rooms.length) return `<tr class="${cls}"><td>${label}</td><td class="num">0</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>`;
+    const d = rooms.map(r => r.delta);
+    return `<tr class="${cls}"><td>${label}</td><td class="num">${apts}</td>
+      <td class="num">${fmt(avg(rooms.map(r => r.set_temp)))}</td><td class="num">${fmt(Math.max(...rooms.map(r => r.set_temp)))}</td>
+      <td class="num">${fmt(avg(rooms.map(r => r.actual_temp)))}</td><td class="num">${pill(avg(d))}</td>
+      <td class="num">${fmtD(Math.min(...d))}</td><td class="num">${fmtD(Math.max(...d))}</td></tr>`;
+  };
+  const rows = [];
+  for (let pos = 1; pos <= maxPos; pos++) {
+    const withPos = list.filter(a => a.rooms.length >= pos);
+    const rooms = withPos.map(a => a.rooms[pos - 1]);
+    const labels = [...new Set(rooms.map(r => r.label).filter(Boolean))];
+    const hint = labels.length ? `<span class="muted small"> · ${esc(labels.slice(0, 3).join(', '))}${labels.length > 3 ? '…' : ''}</span>` : '';
+    rows.push(row(`<b>${pos}. szoba</b>${hint}`, rooms, withPos.length));
+  }
+  rows.push(row('Lakás átlag', list.flatMap(a => a.rooms), list.length, 'total'));
+  return `<div class="table-wrap"><table class="data"><thead><tr><th>Szoba</th><th class="num">Lakás</th>
+    <th class="num">Átl. beállított</th><th class="num">Max beállított</th><th class="num">Átl. tényleges</th><th class="num">Átl. Δ</th><th class="num">Min Δ</th><th class="num">Max Δ</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table></div>`;
+}
+
+function viewRoomCounts(o) {
+  const apts = visibleApts().filter(a => !o || a.orientation === o.key);
+  const cards = [1, 2, 3, 4].map(b => {
+    const list = apts.filter(a => roomBucket(a) === b);
+    const s = statsFor(list);
+    return `<div class="card"><div class="card-head"><div><h2>${bucketLabel(b)} lakások</h2>
+      <p>${list.length} lakás · ${s.rooms} termosztát${b >= 4 ? ' · a 4-nél több szobás lakások is ide tartoznak' : ''}</p></div>
+      ${s.delta != null ? pill(s.delta, 'lg') : ''}</div>
+      ${list.length ? bucketTable(list, b) : `<p class="muted">Még nincs ${bucketLabel(b)} lakás${o ? ' ebben a fekvésben' : ''}.</p>`}</div>`;
+  }).join('');
+  return `<div class="stack fade-in">
+    <div class="hero"><div><div class="eyebrow">Szobaszám szerint</div><h1>1, 2, 3 és 4+ szobás lakások</h1>
+      <p class="lead">Lakásméretenként a beállított és a tényleges hőmérséklet, szobánkénti bontásban (1. szoba, 2. szoba …). A szobák sorrendje az, ahogy a lakók rögzítették.</p></div></div>
+    <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/szobaszam', o)}${morningToggle()}</div>
+    ${cards}</div>`;
+}
+
+// ------------------------------ Lista ------------------------------
+function viewList(o) {
+  const apts = visibleApts().filter(a => !o || a.orientation === o.key)
+    .sort((x, y) => ORI_ORDER.indexOf(x.orientation) - ORI_ORDER.indexOf(y.orientation)
+      || x.rooms.length - y.rooms.length
+      || x.apartment_no.localeCompare(y.apartment_no, 'hu', { numeric: true }));
+  const maxRooms = Math.max(1, ...apts.map(a => a.rooms.length));
+  const cols = Array.from({ length: maxRooms }, (_, i) => i + 1);
+  let lastOri = null;
+  const body = apts.map(a => {
+    let group = '';
+    if (a.orientation !== lastOri) {
+      lastOri = a.orientation;
+      const s = statsFor(apts.filter(x => x.orientation === a.orientation));
+      group = `<tr class="group"><td colspan="${5 + maxRooms}"><span class="ori-cell" style="--c:var(--ori-${a.orientation})"><span class="ori-dot"></span>${ORI[a.orientation].name}</span>
+        <span class="muted small">· ${ORI[a.orientation].street} · ${s.apts} lakás · átlag ${fmtD(s.delta)} °C</span></td></tr>`;
+    }
+    const mine = a.apartment_no === state.me;
+    return group + `<tr class="${mine ? 'me' : ''}">
+      <td class="num">${a.rooms.length}</td>
+      <td><b>${esc(a.apartment_no)}</b> ${mine ? '<span class="tag me">te</span>' : ''}${isMorning(a.measured_at) ? '' : ' <span class="tag warn">délutáni</span>'}</td>
+      <td>${esc(a.first_name)}</td><td class="num">${a.floor ?? '–'}</td>
+      ${cols.map(i => {
+        const r = a.rooms[i - 1];
+        return r ? `<td class="roomcell" title="${esc(r.label || i + '. szoba')}"><span class="rc-temps">${fmt(r.set_temp)} → ${fmt(r.actual_temp)}</span>${pill(r.delta)}</td>` : '<td class="muted">·</td>';
+      }).join('')}
+      <td class="num">${pill(aptDelta(a))}</td></tr>`;
+  }).join('');
+  return `<div class="stack fade-in">
+    <div class="hero"><div><div class="eyebrow">Lista</div><h1>Minden lakás egy táblázatban</h1>
+      <p class="lead">Sorrend: fekvés, azon belül szobaszám, majd lakásszám. Szobánként: beállított → tényleges (°C) és az eltérés.</p></div></div>
+    <div class="toolbar" style="justify-content:space-between">${oriFilterChips('#/lista', o)}${morningToggle()}</div>
+    <div class="card">${apts.length ? `<div class="table-wrap"><table class="data list-table"><thead><tr>
+      <th class="num">Szoba&shy;szám</th><th>Lakás</th><th>Név</th><th class="num">Emelet</th>
+      ${cols.map(i => `<th>${i}. szoba</th>`).join('')}<th class="num">Átl. Δ</th></tr></thead>
+      <tbody>${body}</tbody></table></div>` : '<p class="muted">Nincs megjeleníthető lakás.</p>'}</div></div>`;
+}
+
 function viewMine() {
   if (!state.me) {
     return `<div class="auth-wrap fade-in"><div class="card auth-card stack">
@@ -974,6 +1060,8 @@ function renderTabs(current) {
   const tabs = [
     ['#/', 'Összesítő', ''],
     ...ORI_ORDER.map(o => [`#/fekves/${ORI[o].slug}`, ORI[o].name, `<span class="dot" style="background:var(--ori-${o})"></span>`]),
+    ['#/szobaszam', 'Szobaszám szerint', '🛏️'],
+    ['#/lista', 'Lista', '📋'],
     ['#/sajat', 'Saját lakásom', '🏠'],
   ];
   $('#tabs').innerHTML = tabs.map(([h, l, ico]) => `<a class="tab" href="${h}" ${h === current ? 'aria-current="page"' : ''}>${ico}${l}</a>`).join('');
@@ -990,7 +1078,9 @@ function route() {
   } else if (h.startsWith('#/fekves/')) {
     const o = oriBySlug[h.split('/')[2]];
     if (o) { html = viewOrientation(o); tab = h; } else html = viewOverview();
-  } else if (h === '#/sajat') { html = viewMine(); tab = h; }
+  } else if (h.startsWith('#/szobaszam')) { html = viewRoomCounts(oriBySlug[h.split('/')[2]]); tab = '#/szobaszam'; }
+  else if (h.startsWith('#/lista')) { html = viewList(oriBySlug[h.split('/')[2]]); tab = '#/lista'; }
+  else if (h === '#/sajat') { html = viewMine(); tab = h; }
   else if (h === '#/szerkesztes') { html = viewEdit(); tab = '#/sajat'; }
   else if (h === '#/belepes') { if (state.me) { location.hash = '#/sajat'; return; } html = viewLogin(); tab = '#/sajat'; }
   else if (h === '#/regisztracio') { if (state.me) { location.hash = '#/sajat'; return; } html = viewRegister(); tab = '#/sajat'; }

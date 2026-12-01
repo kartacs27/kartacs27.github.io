@@ -479,3 +479,19 @@ table.data tr.total td:last-child { border-radius: 0 10px 10px 0; }
 
 .footer { padding-bottom: 40px; }
 .footer p { font-size: 12px; color: var(--text-3); max-width: 760px; }
+
+/* ============================ Chips, list table ============================ */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  border: 1px solid var(--border-strong); background: var(--bg-elev); color: var(--text-2); text-decoration: none !important;
+}
+.chip:hover { color: var(--text); }
+.chip[aria-current="page"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.chip .ori-dot { box-shadow: 0 0 0 2px var(--bg-elev); }
+table.list-table td { vertical-align: middle; }
+table.list-table tr.group td { background: var(--bg-soft); padding: 10px 12px; border-bottom: 0; white-space: normal; }
+table.list-table tr.group:not(:first-child) td { border-top: 10px solid var(--bg-elev); }
+table.list-table tr.me td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+table.list-table .roomcell { line-height: 1.25; }
+table.list-table .rc-temps { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 3px; }
