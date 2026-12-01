@@ -1,0 +1,220 @@
+# Fűtés-felmérés – projekt specifikáció
+
+> Állapot: **v1.0 – elfogadásra vár**
+
+## 1. Háttér és cél
+
+A társasházban a lakók panaszkodnak arra, hogy a termosztáton beállított hőmérséklet és a szobában mért
+tényleges hőmérséklet eltér egymástól, és ez az eltérés helyiségenként és lakásonként más.
+
+A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
+
+1. minden lakás rögzíti a saját lakására és termosztátjaira vonatkozó adatokat,
+2. mindenki csak a **saját** adatait módosíthatja,
+3. dashboardokon látszik, hogyan függ az eltérés (delta) a lakás **fekvésétől** és **szobaszámától**.
+
+## 2. Fogalmak
+
+| Fogalom | Jelentés |
+|---|---|
+| **Fekvés** | Merre néz a lakás. Négy érték: **Déli** (Hungária felé), **Keleti** (Lehel utca felé), **Nyugati** (Csata utca felé), **Északi** (Kartács utca felé). Saroklakás nincs, minden lakásnak pontosan egy fekvése van. |
+| **Termosztát / szoba** | Egy szoba, amelynek saját termosztátja van. A lakás szobaszáma = termosztátjainak száma. |
+| **Beállított hőmérséklet** | A termosztáton beállított érték (°C). |
+| **Tényleges hőmérséklet** | A szobában mért érték (°C). |
+| **Delta (Δ)** | `tényleges − beállított`. **Negatív**: hidegebb a beállítottnál (alulfűtött), **pozitív**: melegebb (túlfűtött). |
+| **Reggeli mérés** | 9:00 előtt rögzített mérés. Csak ezek összehasonlíthatók egymással (lásd 6. pont). |
+
+## 3. Szerepkörök
+
+| Szerep | Mit tehet |
+|---|---|
+| **Látogató** (bárki a linkkel) | Belépés nélkül látja a dashboardokat. |
+| **Lakó** | Regisztrál (lakásszám + jelszó), belép, felviszi és módosítja a saját adatait. |
+| **Adminisztrátor** (a szervező) | A Supabase felületén: elfelejtett jelszó visszaállítása, hibás vagy jogosulatlan bejegyzés törlése, adatexport. |
+
+## 4. Funkcionális követelmények
+
+### 4.1 Hozzáférés, regisztráció és belépés
+
+- **A link mindig él, a dashboardok belépés nélkül is láthatók.** Bárki, aki megnyitja a linket, rögtön
+  látja az összesítőt és a fekvésenkénti dashboardokat.
+- **Szerkesztéshez kell belépni**, és mindenki csak a **saját** lakása adatait szerkesztheti.
+- **Első alkalommal (regisztráció):** lakásszám + jelszó (min. 6 karakter, kétszer kell begépelni).
+  A lakásszám a felhasználói azonosító, egy lakásszámmal csak egyszer lehet regisztrálni.
+- **Később:** belépés lakásszám + jelszóval, bármikor, bármelyik eszközről. A böngésző bejelentkezve tartja a lakót.
+- **Foglalt lakásszám:** ha valaki olyan lakásszámmal regisztrálna, ami már létezik, hibaüzenetet kap
+  („Ez a lakás már regisztrált. Ha a tiéd, használd az »Elfelejtett jelszó« funkciót.”).
+- A belépő és a regisztrációs oldalon kiemelt figyelmeztetés: **„Kérünk, reggel 9 óra előtt mérj és rögzíts!”**
+
+### 4.2 Elfelejtett jelszó
+
+E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldjuk meg:
+
+1. Regisztrációkor a rendszer generál egy rövid, könnyen leírható **helyreállító kódot** (pl. `K7QM-4XPA`).
+   Ezt egyszer, jól láthatóan megmutatja, és kéri, hogy a lakó fotózza le vagy írja fel. Le is tölthető.
+2. Az **„Elfelejtett jelszó”** oldalon a lakásszám + helyreállító kód megadásával új jelszót lehet beállítani.
+   Ekkor a rendszer új helyreállító kódot ad (a régi érvényét veszti).
+3. Belépve a „Saját lakásom” oldalon új helyreállító kód is kérhető, és a jelszó módosítható.
+4. Ha a kód is elveszett, a szervező a Supabase felületén állítja vissza a jelszót. Az oldal kiírja, kihez kell fordulni.
+5. Visszaélés elleni védelem: lakásszámonként korlátozott számú próbálkozás (pl. 5 hibás kód után 15 perc várakozás).
+
+### 4.3 Saját adatok rögzítése és módosítása
+
+| Mező | Típus | Kötelező | Megjegyzés |
+|---|---|---|---|
+| Lakásszám | szöveg | – | A regisztrációból jön, nem módosítható. |
+| Keresztnév | szöveg | igen | Csak keresztnév. |
+| Fekvés | 4 nagy, ikonos gomb: Déli / Keleti / Nyugati / Északi, utcanévvel | igen | |
+| Emelet | szám | nem | Opcionális, de segít az elemzésben (legfelső és legalsó szint). |
+| Szobák (termosztátok) száma | választó, 1–6 | igen | Ennyi szoba-kártya jelenik meg. |
+| Szobánként: megnevezés | szöveg vagy gyors választás (nappali, hálószoba, gyerekszoba…) | nem | Alapértelmezés: „1. szoba”, „2. szoba” … |
+| Szobánként: beállított hőmérséklet | °C, 0,5-ös lépték, 10–30 | igen | +/− gombokkal is állítható (mobilon kényelmes). |
+| Szobánként: tényleges hőmérséklet | °C, 0,1-es lépték, 5–35 | igen | |
+| Mérés időpontja | dátum + idő | igen | Alapértelmezés: most. |
+
+- A delta minden szoba mellett **azonnal** megjelenik, színkóddal és rövid szöveggel („2,5 °C-kal hidegebb”).
+- A rögzítő felület tetején figyelmeztető sáv: **„A mérést reggel 9 óra előtt végezd, hogy az adatok összehasonlíthatók legyenek.”**
+- Ha a megadott mérési időpont 9:00 utáni, mentés előtt külön figyelmeztetés jelenik meg (a mentés engedélyezett, de a mérés „nem reggeli” jelölést kap).
+- Lakásonként **egy aktuális mérés** van, amit a lakó bármikor felülírhat (újramérés).
+- Mentéskor ellenőrzés: kötelező mezők és értéktartományok.
+
+### 4.4 Dashboardok
+
+Navigáció felül fülekkel: **Összesítő · Déli · Keleti · Nyugati · Északi · Saját lakásom**.
+A „Saját lakásom” fül belépés nélkül „Belépés / Regisztráció” gombként jelenik meg.
+Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva).
+
+#### a) Összesítő dashboard
+
+1. **KPI-csempék:**
+   - kitöltött lakások / szobák száma,
+   - házszintű átlagos Δ,
+   - a legrosszabb fekvés (legnagyobb negatív átlagos Δ),
+   - a szobák hány százaléka hidegebb 1 °C-nál többel a beállítottnál.
+2. **Iránytű-diagram:** az épület sematikus felülnézete a négy utcanévvel. Mindegyik oldal az ottani átlagos
+   Δ szerint színeződik, és ráírva az átlagos Δ és a lakásszám. Kattintásra az adott fekvés dashboardjára visz.
+3. **Hőtérkép – fekvés × szobaszám:** sorok a fekvések, oszlopok a szobaszámok (1, 2, 3, 4+). A cellákban
+   az átlagos Δ és a minta mérete (n). Ebből látszik, hogy a probléma a tájolástól vagy a lakásmérettől függ-e.
+4. **Átlagos Δ fekvésenként:** vízszintes, 0 körül divergáló oszlopdiagram, hibasávval (min–max).
+5. **Átlagos Δ szobaszám szerint:** ugyanilyen diagram, a lakások szobaszáma szerint csoportosítva.
+6. **Beállított és tényleges szórásdiagram:** minden pont egy szoba, színe a fekvés, és egy átló jelzi, hol
+   lenne a tökéletes egyezés. Ránézésre kiderül, ki van az átló alatt (hideg) és felett (meleg).
+7. **Összesítő táblázat** (rendezhető), soronként egy fekvés, plusz egy „Összes” sor:
+
+   | Fekvés | Lakások | Szobák | Átl. beállított | Átl. tényleges | **Átl. Δ** | Min Δ | Max Δ |
+   |---|---|---|---|---|---|---|---|
+
+#### b) Fekvésenkénti dashboard (Déli / Keleti / Nyugati / Északi)
+
+1. **KPI-csempék:** lakások, szobák, átlagos Δ, és ennek eltérése a házátlagtól („0,8 °C-kal hidegebb, mint a házátlag”).
+2. **Átlagos Δ szobaszám szerint** ezen a fekvésen belül.
+3. **Átlagos Δ szobatípus szerint** (nappali, hálószoba…), ha a lakók megnevezték a szobákat.
+4. **Lakáslista kártyákon / táblázatban**, átlagos Δ szerint rendezve. Soronként: lakásszám, keresztnév,
+   emelet, szobaszám, átlagos Δ, és szobánként egy kis színes „pötty-sor”. Kattintásra lenyílik a lakás
+   részletes táblázata:
+
+   | Szoba | Beállított (°C) | Tényleges (°C) | Δ (°C) |
+   |---|---|---|---|
+   | Nappali | 22,0 | 19,5 | **−2,5** |
+   | Hálószoba | 21,0 | 20,6 | **−0,4** |
+   | **Lakás átlaga** | 21,5 | 20,05 | **−1,45** |
+
+#### c) Saját lakásom
+
+- A saját lakás részletes táblázata, és hogy hol áll a lakás a saját fekvésén és a házon belül
+  („a déli lakások közül a 3. leghidegebb”).
+- Gomb: *„Adatok módosítása / újramérés”*.
+
+### 4.5 Számítási szabályok
+
+- **Δ szobánként:** `tényleges − beállított`, egy tizedesre kerekítve.
+- **Lakás átlagos Δ:** a lakás szobáinak átlaga.
+- **Csoportos átlagok** (fekvés, szobaszám, ház): **szobánként súlyozva**, vagyis minden termosztát egy adatpont.
+  A táblázatokban a lakásszám (n) mindig látszik, hogy kis mintánál óvatosan értelmezzük az eredményt.
+- **Színskála a Δ-ra:**
+
+  | Δ | Szín |
+  |---|---|
+  | |Δ| ≤ 0,5 °C | zöld (rendben) |
+  | −1,5 < Δ < −0,5 | világoskék |
+  | Δ ≤ −1,5 | sötétkék (hideg) |
+  | 0,5 < Δ < 1,5 | narancs |
+  | Δ ≥ 1,5 | piros (túlfűtött) |
+
+## 5. Megjelenés („fancy”)
+
+- Modern, letisztult felület: kártyák, lekerekített sarkok, finom árnyékok, sima animációk
+  (pl. a számok felpörögnek, a diagramok beúsznak).
+- Hőmérséklet-téma: hideg kék–meleg narancs színátmenet a hangsúlyos elemeken.
+- **Világos és sötét mód**, a telefon beállítását követi.
+- **Mobile-first:** a rögzítés telefonon, nagy gombokkal, egy kézzel is kényelmes. A dashboard asztali gépen tágasabb.
+- Magyar felület, magyar számformátum (tizedesvessző, °C).
+- Üres állapotok kezelése: amíg kevés az adat, a dashboard ezt barátságosan jelzi („Még csak 3 lakás töltötte ki…”).
+
+## 6. Mérési útmutató (a rögzítő oldalon megjelenítve)
+
+- **Reggel, 9:00 előtt** mérj, lehetőleg mindenki nagyjából ugyanakkor. Délután a napsütés torzítja az eredményt.
+- A termosztát legalább 2 órája (éjszaka óta) ugyanarra az értékre legyen állítva.
+- A hőmérőt a szoba közepén, kb. 1 m magasan helyezd el, ablaktól, radiátortól és közvetlen napfénytől távol.
+- A termosztát saját kijelzőjén mutatott értéket **ne** használd tényleges hőmérsékletként.
+
+## 7. Nem funkcionális követelmények
+
+- Regisztrációtól a mentésig kevesebb mint 2 perc.
+- Kis terhelés (egy társasház, néhány tucat lakás), ingyenes szolgáltatások elegendők.
+- Az oldalt keresőmotorok ne indexeljék (`noindex`).
+- Mivel a dashboard belépés nélkül is látható, **a keresztnév és a lakásszám mindenki számára látszik, aki a linket ismeri**. Ezt a regisztrációnál jelezzük.
+- Rövid adatkezelési tájékoztató a belépő oldalon: milyen adatot gyűjtünk (lakásszám, keresztnév, hőmérsékletek), mire használjuk, ki látja, és hogyan lehet törölni.
+
+## 8. Technikai megoldás
+
+| Réteg | Megoldás |
+|---|---|
+| Felület | Statikus webalkalmazás (HTML + JS, diagramkönyvtár), **GitHub Pages**-en a `sbodi85-dev/sbodi1` repóból. |
+| Backend | **Supabase** (ingyenes csomag): Postgres adatbázis + Auth. |
+| Azonosítás | Supabase Auth e-mail + jelszó, ahol az „e-mail” a lakásszámból képzett technikai cím (pl. `lakas-3-12@futes.local`). A lakó ebből csak a lakásszámot látja. E-mail-megerősítés kikapcsolva. |
+| Jogosultság | Postgres sorszintű biztonság (RLS): **olvasás** mindenkinek (belépés nélkül is), **írás** csak a saját sorokra (`owner_id = auth.uid()`). |
+| Jelszó-helyreállítás | Supabase Edge Function: ellenőrzi a lakásszám + helyreállító kód párost (a kódot csak hash-elve tároljuk), majd beállítja az új jelszót. |
+
+### Adatmodell
+
+```
+apartments
+  id (uuid, PK)
+  owner_id (uuid → auth.users, egyedi)
+  apartment_no (szöveg, egyedi)
+  first_name (szöveg)
+  orientation ('S' | 'E' | 'W' | 'N')
+  floor (szám, opcionális)
+  measured_at (időbélyeg)
+  is_morning (számolt: measured_at helyi idő szerint 9:00 előtt)
+  created_at, updated_at
+
+recovery_codes   -- nem olvasható kliensről
+  apartment_id (→ apartments.id), code_hash, created_at, failed_attempts, locked_until
+
+rooms
+  id (uuid, PK)
+  apartment_id (→ apartments.id, törlődik a lakással)
+  position (sorszám)
+  label (szöveg)
+  set_temp (numeric, °C)
+  actual_temp (numeric, °C)
+  delta (számolt: actual_temp − set_temp)
+```
+
+## 9. Teendők a szervezőnél (Supabase)
+
+1. Regisztráció a supabase.com oldalon, egy új projekt létrehozása (ingyenes csomag, EU régió).
+2. Az Auth beállításoknál az e-mail-megerősítés kikapcsolása.
+3. Az elkészített SQL-szkript lefuttatása (táblák és jogosultságok).
+4. A projekt URL-jének és nyilvános (anon) kulcsának átadása. Ezek nem titkosak, a jogosultságot az RLS biztosítja.
+
+## 10. Mérföldkövek
+
+1. ✅ Specifikáció (ez a dokumentum).
+2. Adatbázisséma + jogosultságok (SQL-szkript).
+3. Belépés / regisztráció / elfelejtett jelszó + adatrögzítő felület.
+4. Dashboardok (összesítő, fekvésenkénti, saját lakás).
+5. Tesztelés minta-adatokkal és néhány lakóval.
+6. Közzététel GitHub Pages-en, link kiküldése.
