@@ -590,3 +590,4 @@ td.feelcell .feelbar { height: 20px; }
 .tip-list { margin: 4px 0 0; padding-left: 18px; }
 .tip-list li { margin: 2px 0; }
 .req { color: #d64545; font-weight: 800; }
+.compass .t-court { font-size: 11px; fill: var(--text-3); font-weight: 600; font-style: italic; }
