@@ -601,3 +601,9 @@ td.feelcell .feelbar { height: 20px; }
 .ori-rank .r-c { color: var(--text-3); font-size: 11px; min-width: 44px; text-align: right; }
 .ori-rank b { white-space: nowrap; }
 @media (max-width: 700px) { .ori-rank .r-c { display: none; } .ori-rank a { grid-template-columns: 16px 10px 1fr auto; gap: 5px; } }
+.floor-count { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); display: grid; gap: 3px; }
+.floor-count li { display: grid; grid-template-columns: auto 1fr 22px; align-items: center; gap: 8px; font-size: 12.5px; }
+.floor-count .fc-l { color: var(--text-2); font-weight: 600; min-width: 62px; }
+.floor-count .fc-bar { height: 7px; background: var(--bg-soft); border-radius: 99px; overflow: hidden; }
+.floor-count .fc-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.floor-count b { text-align: right; color: var(--text); }

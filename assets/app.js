@@ -439,6 +439,16 @@ const countSpan = (v, dec = 0, signed = false) =>
 // ---------------------------------------------------------------------
 // Diagramok
 // ---------------------------------------------------------------------
+// Kitöltött lakások emeletenként (a KPI-kártyába)
+function floorCounts(apts) {
+  const floors = [...new Set(apts.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x);
+  const max = Math.max(1, ...floors.map(f => apts.filter(a => a.floor === f).length));
+  return `<ul class="floor-count">${floors.map(f => {
+    const n = apts.filter(a => a.floor === f).length;
+    return `<li><span class="fc-l">${floorLabel(f)}</span><span class="fc-bar"><i style="width:${(n / max) * 100}%"></i></span><b>${n}</b></li>`;
+  }).join('')}</ul>`;
+}
+
 // Fekvések sorrendje a leghidegebbtől (a KPI-kártyába)
 function oriRanking(byOri) {
   const list = ORI_ORDER.filter(o => byOri[o].delta != null).sort((a, b) => byOri[a].delta - byOri[b].delta);
@@ -626,7 +636,7 @@ function viewOverview() {
     <div class="toolbar" style="justify-content:flex-end">${legendHtml()}</div>
     ${apts.length ? `
     <div class="grid-kpi">
-      ${kpi('Kitöltött lakások', countSpan(s.apts), `${s.rooms} termosztát`, 'var(--accent)')}
+      ${kpi('Kitöltött lakások', countSpan(s.apts), `${s.rooms} termosztát${floorCounts(apts)}`, 'var(--accent)')}
       ${kpi('Házátlag Δ', `<span class="text-lvl lvl-${deltaLevel(s.delta)}">${countSpan(s.delta, 1, true)}<small>°C</small></span>`, deltaSentence(s.delta), `var(--${deltaLevel(s.delta)})`)}
       ${kpi('Leghidegebb fekvés', coldest ? `<span style="color:var(--ori-${coldest})">${ORI[coldest].name}</span>` : '–', coldest ? `${fmtD(byOri[coldest].delta)} °C · ${ORI[coldest].street}${oriRanking(byOri)}` : '', coldest ? `var(--ori-${coldest})` : '')}
       ${(() => { const fs = feelStats(apts.flatMap(a => a.rooms)); return kpi('Hidegnek érzik', `${countSpan(fs.n ? fs.share(-1) * 100 : null)}<small>%</small>`, `a szobák ${s.coldShare != null ? nf0.format(s.coldShare * 100) : '–'}%-a mérve is 1 °C-nál hidegebb`, 'var(--cold2)'); })()}
