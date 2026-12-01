@@ -95,7 +95,7 @@ Minden dashboardon szűrő: *„Csak reggeli mérések”* (alapból bekapcsolva
 3. **Hőtérkép – fekvés × emelet:** sorok az emeletek (fentről lefelé), oszlopok a fekvések. A cellákban
    az átlagos Δ és a lakások száma. 3-nál kevesebb lakásból számolt cella halványan jelenik meg (kevés adat).
 4. **Átlagos Δ fekvésenként:** vízszintes, 0 körül divergáló oszlopdiagram, hibasávval (min–max).
-5. **Átlagos Δ szobaszám szerint:** ugyanilyen diagram, a lakások szobaszáma szerint csoportosítva.
+5. **Átlagos Δ emelet szerint:** ugyanilyen diagram, emeletenként (fentről lefelé).
 6. **Beállított és tényleges szórásdiagram:** minden pont egy szoba, színe a fekvés, és egy átló jelzi, hol
    lenne a tökéletes egyezés. Ránézésre kiderül, ki van az átló alatt (hideg) és felett (meleg).
 7. **Összesítő táblázat** (rendezhető), soronként egy fekvés, plusz egy „Összes” sor:

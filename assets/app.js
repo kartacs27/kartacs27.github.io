@@ -536,10 +536,9 @@ function viewOverview() {
       ${morningBanner()}</div>`;
   }
 
-  const byBucket = [1, 2, 3, 4].map(b => {
-    const list = apts.filter(a => roomBucket(a) === b);
-    const st = statsFor(list);
-    return { label: bucketLabel(b), sub: `${st.apts} lakás`, value: st.delta, min: st.min, max: st.max };
+  const byFloor = [...new Set(apts.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x).map(f => {
+    const st = statsFor(apts.filter(a => a.floor === f));
+    return { label: floorLabel(f), sub: `${st.apts} lakás`, value: st.delta, min: st.min, max: st.max };
   });
 
   return `<div class="stack fade-in">
@@ -562,8 +561,8 @@ function viewOverview() {
     <div class="grid-2">
       <div class="card"><div class="card-head"><div><h2>Átlagos Δ fekvés szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div></div>
         ${divergingBars(ORI_ORDER.map(o => ({ label: ORI[o].name, sub: `${byOri[o].apts} lakás`, value: byOri[o].delta, min: byOri[o].min, max: byOri[o].max, href: `#/fekves/${ORI[o].slug}` })))}</div>
-      <div class="card"><div class="card-head"><div><h2>Átlagos Δ szobaszám szerint</h2><p>A lakás termosztátjainak száma szerint</p></div></div>
-        ${divergingBars(byBucket)}</div>
+      <div class="card"><div class="card-head"><div><h2>Átlagos Δ emelet szerint</h2><p>Oszlop: átlag · vonal: legkisebb–legnagyobb szoba</p></div></div>
+        ${divergingBars(byFloor)}</div>
     </div>
     <div class="card scatter"><div class="card-head"><div><h2>Minden termosztát egy ponton</h2><p>A szaggatott vonalon egyezik a beállított és a mért érték. Alatta hidegebb, felette melegebb a szoba.</p></div></div>${scatter(apts)}</div>
     <div class="card"><div class="card-head"><div><h2>Összesítő táblázat</h2><p>Szobánként súlyozott átlagok (°C)</p></div></div>${summaryTable(apts)}</div>
