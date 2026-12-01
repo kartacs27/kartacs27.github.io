@@ -1,0 +1,254 @@
+-- =====================================================================
+-- Fűtés-felmérés – adatbázisséma és jogosultságok (Supabase / Postgres)
+--
+-- Futtatás: Supabase Dashboard → SQL Editor → New query → ezt a teljes
+-- fájlt bemásolni → Run. Többször is lefuttatható (idempotens).
+-- =====================================================================
+
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Segédfüggvények
+-- ---------------------------------------------------------------------
+
+-- Lakásszám normalizálása: szóközök összevonása, nagybetű ("3/12", "A/4").
+create or replace function public.normalize_apartment_no(p_no text)
+returns text language sql immutable as $$
+  select upper(regexp_replace(trim(coalesce(p_no, '')), '\s+', ' ', 'g'))
+$$;
+
+-- A lakásszámból képzett technikai e-mail-cím (a Supabase Auth ezt használja
+-- felhasználónévként). FONTOS: egyeznie kell az assets/app.js aptEmail()
+-- függvényével és a config.js emailDomain értékével.
+create or replace function public.apartment_email(p_no text)
+returns text language sql immutable as $$
+  select 'lakas-'
+      || trim(both '-' from regexp_replace(lower(public.normalize_apartment_no(p_no)), '[^a-z0-9]+', '-', 'g'))
+      || '@lakok.futes-felmeres.hu'
+$$;
+
+-- ---------------------------------------------------------------------
+-- Táblák
+-- ---------------------------------------------------------------------
+
+create table if not exists public.apartments (
+  id            uuid primary key default gen_random_uuid(),
+  owner_id      uuid not null unique references auth.users(id) on delete cascade,
+  apartment_no  text not null unique,
+  first_name    text not null check (char_length(first_name) between 1 and 40),
+  orientation   text not null check (orientation in ('S', 'E', 'W', 'N')),
+  floor         smallint check (floor between -1 and 30),
+  measured_at   timestamptz not null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+create table if not exists public.rooms (
+  id            uuid primary key default gen_random_uuid(),
+  apartment_id  uuid not null references public.apartments(id) on delete cascade,
+  position      smallint not null check (position between 1 and 6),
+  label         text check (char_length(label) <= 40),
+  set_temp      numeric(4,1) not null check (set_temp between 10 and 30),
+  actual_temp   numeric(4,1) not null check (actual_temp between 5 and 35),
+  delta         numeric(4,1) generated always as (actual_temp - set_temp) stored,
+  unique (apartment_id, position)
+);
+
+create index if not exists rooms_apartment_id_idx on public.rooms(apartment_id);
+
+-- Helyreállító kódok: kliensről nem elérhető séma, csak hash-t tárolunk.
+create table if not exists private.recovery_codes (
+  user_id          uuid primary key references auth.users(id) on delete cascade,
+  code_hash        text not null,
+  failed_attempts  int not null default 0,
+  locked_until     timestamptz,
+  created_at       timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Jogosultságok (RLS)
+--   olvasás: mindenki (belépés nélkül is) – a dashboard nyilvános
+--   írás:    csak a save_my_apartment() függvényen át, a saját lakásra
+-- ---------------------------------------------------------------------
+
+alter table public.apartments enable row level security;
+alter table public.rooms      enable row level security;
+
+drop policy if exists "apartments readable by everyone" on public.apartments;
+create policy "apartments readable by everyone" on public.apartments
+  for select to anon, authenticated using (true);
+
+drop policy if exists "rooms readable by everyone" on public.rooms;
+create policy "rooms readable by everyone" on public.rooms
+  for select to anon, authenticated using (true);
+
+revoke all on public.apartments, public.rooms from anon, authenticated;
+-- Az owner_id oszlop nem olvasható kliensről.
+grant select (id, apartment_no, first_name, orientation, floor, measured_at, created_at, updated_at)
+  on public.apartments to anon, authenticated;
+grant select (id, apartment_id, position, label, set_temp, actual_temp, delta)
+  on public.rooms to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Helyreállító kód generálása (belső)
+-- ---------------------------------------------------------------------
+
+create or replace function private.new_recovery_code(p_user uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  -- nincs 0/O, 1/I/L
+  bytes bytea := extensions.gen_random_bytes(8);
+  code  text := '';
+  i     int;
+begin
+  for i in 0..7 loop
+    code := code || substr(alphabet, 1 + (get_byte(bytes, i) % length(alphabet)), 1);
+  end loop;
+  code := substr(code, 1, 4) || '-' || substr(code, 5, 4);
+
+  insert into private.recovery_codes (user_id, code_hash)
+  values (p_user, extensions.crypt(code, extensions.gen_salt('bf')))
+  on conflict (user_id) do update
+    set code_hash = excluded.code_hash, failed_attempts = 0, locked_until = null, created_at = now();
+
+  return code;
+end $$;
+
+revoke all on function private.new_recovery_code(uuid) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- RPC: új helyreállító kód a bejelentkezett lakónak
+-- ---------------------------------------------------------------------
+
+create or replace function public.issue_recovery_code()
+returns text language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Nincs bejelentkezve.';
+  end if;
+  return private.new_recovery_code(auth.uid());
+end $$;
+
+revoke all on function public.issue_recovery_code() from public, anon;
+grant execute on function public.issue_recovery_code() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- RPC: elfelejtett jelszó – lakásszám + helyreállító kód → új jelszó
+-- Hibát nem kivétellel jelez (különben a hibás próbálkozások számlálója
+-- is visszagörgetődne), hanem {ok:false, error:"..."} választ ad.
+-- ---------------------------------------------------------------------
+
+create or replace function public.reset_password_with_code(
+  p_apartment_no text, p_code text, p_new_password text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  generic constant text := 'Hibás lakásszám vagy helyreállító kód.';
+  v_user  uuid;
+  v_rec   private.recovery_codes%rowtype;
+  v_code  text;
+begin
+  if p_new_password is null or char_length(p_new_password) < 6 then
+    return jsonb_build_object('ok', false, 'error', 'A jelszó legalább 6 karakter legyen.');
+  end if;
+
+  select id into v_user from auth.users where email = public.apartment_email(p_apartment_no);
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'error', generic);
+  end if;
+
+  select * into v_rec from private.recovery_codes where user_id = v_user for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', generic);
+  end if;
+
+  if v_rec.locked_until is not null and v_rec.locked_until > now() then
+    return jsonb_build_object('ok', false, 'error',
+      'Túl sok hibás próbálkozás. Próbáld újra 15 perc múlva.');
+  end if;
+
+  v_code := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_code := substr(v_code, 1, 4) || '-' || substr(v_code, 5, 4);
+
+  if extensions.crypt(v_code, v_rec.code_hash) <> v_rec.code_hash then
+    update private.recovery_codes
+       set failed_attempts = case when failed_attempts + 1 >= 5 then 0 else failed_attempts + 1 end,
+           locked_until    = case when failed_attempts + 1 >= 5 then now() + interval '15 minutes' else null end
+     where user_id = v_user;
+    return jsonb_build_object('ok', false, 'error', generic);
+  end if;
+
+  update auth.users
+     set encrypted_password = extensions.crypt(p_new_password, extensions.gen_salt('bf', 10)),
+         updated_at = now()
+   where id = v_user;
+
+  -- minden korábbi bejelentkezés érvénytelenítése
+  delete from auth.sessions where user_id = v_user;
+
+  return jsonb_build_object('ok', true, 'recovery_code', private.new_recovery_code(v_user));
+end $$;
+
+revoke all on function public.reset_password_with_code(text, text, text) from public;
+grant execute on function public.reset_password_with_code(text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- RPC: saját lakás adatainak mentése (létrehozás vagy felülírás)
+-- p = { first_name, orientation, floor, measured_at,
+--       rooms: [{ label, set_temp, actual_temp }, ...] }
+-- ---------------------------------------------------------------------
+
+create or replace function public.save_my_apartment(p jsonb)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_email text;
+  v_no    text;
+  v_id    uuid;
+  r       jsonb;
+  i       int := 0;
+begin
+  if v_uid is null then
+    raise exception 'Nincs bejelentkezve.';
+  end if;
+
+  select email, public.normalize_apartment_no(raw_user_meta_data ->> 'apartment_no')
+    into v_email, v_no
+    from auth.users where id = v_uid;
+
+  -- a lakásszámnak egyeznie kell azzal, amivel regisztrált
+  if v_no = '' or public.apartment_email(v_no) <> v_email then
+    raise exception 'A lakásszám nem egyezik a regisztrációval.';
+  end if;
+
+  if jsonb_typeof(p -> 'rooms') is distinct from 'array'
+     or jsonb_array_length(p -> 'rooms') not between 1 and 6 then
+    raise exception 'A szobák száma 1 és 6 között legyen.';
+  end if;
+
+  insert into public.apartments (owner_id, apartment_no, first_name, orientation, floor, measured_at)
+  values (v_uid, v_no, trim(p ->> 'first_name'), p ->> 'orientation',
+          nullif(p ->> 'floor', '')::smallint, (p ->> 'measured_at')::timestamptz)
+  on conflict (owner_id) do update
+    set first_name  = excluded.first_name,
+        orientation = excluded.orientation,
+        floor       = excluded.floor,
+        measured_at = excluded.measured_at,
+        updated_at  = now()
+  returning id into v_id;
+
+  delete from public.rooms where apartment_id = v_id;
+
+  for r in select value from jsonb_array_elements(p -> 'rooms') loop
+    i := i + 1;
+    insert into public.rooms (apartment_id, position, label, set_temp, actual_temp)
+    values (v_id, i, nullif(trim(r ->> 'label'), ''),
+            (r ->> 'set_temp')::numeric, (r ->> 'actual_temp')::numeric);
+  end loop;
+
+  return v_id;
+end $$;
+
+revoke all on function public.save_my_apartment(jsonb) from public, anon;
+grant execute on function public.save_my_apartment(jsonb) to authenticated;
