@@ -623,7 +623,7 @@ function viewOverview() {
         ${divergingBars(byFloor)}</div>
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet fekvésenként</h2><p>Hogyan érzik a lakók a szobáikat – a számok mellett ez is sokat mond.</p></div></div>
+      <div class="card"><div class="card-head"><div><h2>🌡️ Hőérzet fekvésenként</h2><p>Milyennek érzik a lakók a szobáikat – a számok mellett ez is sokat mond.</p></div></div>
         ${feelRows([...ORI_ORDER.map(o => ({ label: ORI[o].name, rooms: apts.filter(a => a.orientation === o).flatMap(a => a.rooms) })), { label: '<b>Összes</b>', rooms: apts.flatMap(a => a.rooms) }])}</div>
       <div class="card"><div class="card-head"><div><h2>Érzet és mérés</h2><p>Átlagos Δ aszerint, hogy a lakó hogyan érzi a szobát. Ha a „hidegebb” csoport Δ-ja is negatív, a mérés igazolja az érzetet.</p></div></div>
         ${feelVsDelta(apts.flatMap(a => a.rooms))}</div>
