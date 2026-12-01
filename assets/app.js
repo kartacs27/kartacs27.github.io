@@ -1051,7 +1051,7 @@ function viewRegister() {
       <div class="field"><label for="r-pw">Jelszó</label><input class="input" id="r-pw" type="password" autocomplete="new-password" minlength="6" required><span class="hint">Legalább 6 karakter.</span></div>
       <div class="field"><label for="r-pw2">Jelszó még egyszer</label><input class="input" id="r-pw2" type="password" autocomplete="new-password" minlength="6" required></div>
       <div class="privacy-box"><b>🔒 Adatvédelem röviden</b>
-        <ul><li>Az adatokat <b>kizárólag ehhez a fűtés-felméréshez</b> használjuk: a ház fűtésének kiértékeléséhez, a közös képviselővel és a fűtésszerelővel való egyeztetéshez.</li>
+        <ul><li>Az adatokat <b>kizárólag ehhez a fűtés-felméréshez</b> használjuk: a ház fűtésének kiértékeléséhez.</li>
         <li>Nem adjuk el, nem adjuk tovább reklám- vagy egyéb célra, és nem kapcsoljuk össze más adatokkal.</li>
         <li>Bármikor módosíthatod vagy <b>egy kattintással törölheted</b> az adataidat (Saját lakásom → Adataim törlése).</li>
         <li>A felmérés lezárása után az összes adat törlődik (${esc(CFG.retention || 'legkésőbb a fűtési szezon végén')}).</li></ul>
@@ -1075,7 +1075,7 @@ function viewPrivacy() {
       <li>a <b>jelszavad</b>, csak titkosított (hash-elt) formában. Ezt mi sem látjuk.</li></ul>
     <p>E-mail-címet, telefonszámot, teljes nevet nem kérünk. A lakásszám és a keresztnév a házon belül azonosíthatóvá tehet, ezért kezeljük személyes adatként.</p>
     <h2>Mire használjuk?</h2>
-    <p>Kizárólag arra, hogy kiderüljön, mely fekvésű, emeletű és méretű lakásokban tér el a tényleges hőmérséklet a beállítottól, és ezt az összesítést a lakóközösség, a közös képviselő és a fűtésszerelő elé tárjuk. Nem használjuk reklámra, nem adjuk el, nem adjuk át harmadik félnek, és nem kapcsoljuk össze más adatokkal. Fűtési díjak elszámolására vagy bárki elleni eljárásra sem használjuk.</p>
+    <p>Kizárólag arra, hogy kiderüljön, mely fekvésű, emeletű és méretű lakásokban tér el a tényleges hőmérséklet a beállítottól, és ezt az összesítést a lakóközösség elé tárjuk. Nem használjuk reklámra, nem adjuk el, nem adjuk át harmadik félnek, és nem kapcsoljuk össze más adatokkal. Fűtési díjak elszámolására vagy bárki elleni eljárásra sem használjuk.</p>
     <h2>Jogalap</h2>
     <p>A te önkéntes hozzájárulásod (GDPR 6. cikk (1) a)), amelyet a regisztrációkor adsz meg. A hozzájárulást bármikor visszavonhatod az adataid törlésével. A visszavonás nem érinti a korábbi kezelés jogszerűségét.</p>
     <h2>Ki látja?</h2>
