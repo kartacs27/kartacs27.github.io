@@ -660,9 +660,12 @@ function viewOrientation(o) {
     const st = statsFor(inO.filter(a => roomBucket(a) === b));
     return { label: bucketLabel(b), sub: `${st.apts} lakás`, value: st.delta, min: st.min, max: st.max };
   });
-  const typeItems = Array.from({ length: MAX_ROOMS }, (_, i) => i + 1).map(pos => {
-    const d = inO.flatMap(a => a.rooms.filter(r => r.position === pos)).map(r => r.delta);
-    return { label: roomName(pos), sub: `${d.length} lakásban`, value: avg(d), min: d.length ? Math.min(...d) : null, max: d.length ? Math.max(...d) : null };
+  // Nappali kontra a többi szoba együtt
+  const typeItems = [['Nappali', r => r.position === 1], ['Szobák összesen', r => r.position > 1]].map(([label, pick]) => {
+    const rs = inO.flatMap(a => a.rooms.filter(pick));
+    const d = rs.map(r => r.delta);
+    const n = inO.filter(a => a.rooms.some(pick)).length;
+    return { label, sub: `${d.length} helyiség · ${n} lakás`, value: avg(d), min: d.length ? Math.min(...d) : null, max: d.length ? Math.max(...d) : null };
   });
   const sorted = [...inO].sort((a, b) => (b.floor ?? -9) - (a.floor ?? -9) || a.apartment_no.localeCompare(b.apartment_no, 'hu', { numeric: true }));
   const floorItems = [...new Set(inO.map(a => a.floor).filter(f => f != null))].sort((x, y) => y - x).map(f => {
@@ -684,7 +687,7 @@ function viewOrientation(o) {
     </div>
     <div class="grid-2">
       <div class="card"><div class="card-head"><div><h2>Szobaszám szerint</h2><p>${o.name} lakások átlagos Δ-ja a lakásméret szerint</p></div>${basis(inO)}</div>${divergingBars(byBucket)}</div>
-      <div class="card"><div class="card-head"><div><h2>Helyiség szerint</h2><p>Nappali és a további szobák átlagos Δ-ja</p></div>${basis(inO)}</div>${divergingBars(typeItems)}</div>
+      <div class="card"><div class="card-head"><div><h2>Nappali és szobák</h2><p>A nappali és a többi szoba együttes átlagos Δ-ja</p></div>${basis(inO)}</div>${divergingBars(typeItems)}</div>
     </div>
     <div class="grid-2">
       <div class="card"><div class="card-head"><div><h2>Emelet szerint</h2><p>${o.name} lakások átlagos Δ-ja emeletenként</p></div>${basis(inO)}</div>${divergingBars(floorItems)}</div>
