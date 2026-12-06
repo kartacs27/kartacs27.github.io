@@ -194,7 +194,7 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
 
 | Réteg | Megoldás |
 |---|---|
-| Felület | Statikus webalkalmazás (HTML + JS, diagramkönyvtár), **GitHub Pages**-en a `sbodi85-dev/sbodi1` repóból. |
+| Felület | Statikus webalkalmazás (HTML + JS, diagramkönyvtár), **GitHub Pages**-en a `kartacs27/kartacs27.github.io` repóból: https://kartacs27.github.io/ |
 | Backend | **Supabase** (ingyenes csomag): Postgres adatbázis + Auth. |
 | Azonosítás | Supabase Auth e-mail + jelszó, ahol az „e-mail” a lakásszámból képzett technikai cím (pl. `lakas-3-12@futes.local`). A lakó ebből csak a lakásszámot látja. E-mail-megerősítés kikapcsolva. |
 | Jogosultság | Postgres sorszintű biztonság (RLS): **olvasás** mindenkinek (belépés nélkül is), **írás** csak a saját sorokra (`owner_id = auth.uid()`). |

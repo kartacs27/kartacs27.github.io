@@ -4,7 +4,7 @@ Társasházi felmérés: a lakók rögzítik szobánként a termosztáton beáll
 a dashboard pedig fekvés (Déli / Keleti / Nyugati / Északi) és szobaszám szerint mutatja az eltéréseket.
 
 - Specifikáció: [SPEC.md](SPEC.md)
-- Felület: statikus oldal (`index.html`, `assets/`), GitHub Pages-en hosztolható
+- Felület: statikus oldal (`index.html`, `assets/`), élesben: https://kartacs27.github.io/
 - Backend: Supabase (Postgres + Auth), séma: [supabase/schema.sql](supabase/schema.sql)
 
 ## Bemutató mód
