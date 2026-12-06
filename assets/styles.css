@@ -645,3 +645,19 @@ td.feelcell .feelbar { height: 20px; }
 .star-btn.on { background: color-mix(in srgb, #f5b301 18%, transparent); border-color: color-mix(in srgb, #f5b301 50%, var(--border)); color: var(--text); }
 .star-btn:disabled { cursor: default; opacity: .75; }
 button.chip { font: inherit; cursor: pointer; }
+
+
+/* Fekvésválasztó alaprajz */
+.fp-pick-wrap { max-width: 420px; margin: 4px auto 6px; }
+.fp-pick { width: 100%; height: auto; display: block; }
+.fp-pick .building { fill: var(--bg-soft); stroke: var(--border-strong); }
+.fp-side { cursor: pointer; }
+.fp-side .fp-hit { fill: none; stroke: transparent; stroke-width: 44; stroke-linecap: round; stroke-linejoin: round; }
+.fp-side .fp-band { fill: none; stroke: var(--c); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .35; transition: opacity .15s, stroke-width .15s; }
+.fp-side:hover .fp-band { opacity: .7; }
+.fp-side.sel .fp-band { opacity: 1; stroke-width: 20; }
+.fp-side text { font-family: var(--font); }
+.fp-side .fp-name { font-size: 22px; font-weight: 800; fill: var(--c); opacity: .6; }
+.fp-side .fp-street { font-size: 15px; fill: var(--text-3); font-weight: 600; }
+.fp-side.sel .fp-name { opacity: 1; }
+.fp-side.sel .fp-street { fill: var(--text); }

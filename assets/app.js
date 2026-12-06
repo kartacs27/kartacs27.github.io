@@ -548,6 +548,33 @@ function divergingBars(items, { emptyText = 'Még nincs elég adat.' } = {}) {
   <div class="dbar-axis"><span></span><div><span>${fmtD(-S)} °C</span><span>0</span><span>${fmtD(S)} °C</span></div><span></span></div></div>`;
 }
 
+// A ház alaprajzának geometriája (felülnézet, észak felfelé) – a dashboard és a fekvésválasztó közös rajza
+const FP_SHAPE = '214.5,200.2 299.8,112.2 536.2,326.8 489.5,453.3 415.2,387.2 335.5,596.2 200.8,560.5 291.5,299.2';
+const FP_SIDES = {
+  N: 'M299.8,112.2 L536.2,326.8',
+  E: 'M536.2,326.8 L489.5,453.3 L415.2,387.2 L335.5,596.2',
+  S: 'M335.5,596.2 L200.8,560.5',
+  W: 'M200.8,560.5 L291.5,299.2 L214.5,200.2 L299.8,112.2',
+};
+const fpBase = id => `<defs><pattern id="win${id}" width="18" height="18" patternUnits="userSpaceOnUse"><rect x="5" y="5" width="8" height="8" rx="2" fill="var(--border-strong)" opacity=".45"/></pattern>
+      <clipPath id="clip${id}"><polygon points="${FP_SHAPE}"/></clipPath></defs>
+    <polygon class="building" points="${FP_SHAPE}" stroke-linejoin="round"/>
+    <rect x="150" y="100" width="420" height="520" fill="url(#win${id})" clip-path="url(#clip${id})"/>
+    <g transform="translate(60 60)"><circle r="22" fill="var(--bg-elev)" stroke="var(--border-strong)"/>
+      <path d="M0 -15 L6 4 L0 0 L-6 4 Z" fill="var(--hot2)"/><path d="M0 15 L6 -4 L0 0 L-6 -4 Z" fill="var(--text-3)"/>
+      <text y="-29" text-anchor="middle" style="font-size:12px;font-weight:800;fill:var(--text-3)">É</text></g>`;
+
+// Fekvésválasztó a rögzítő űrlapon: az alaprajz oldalaira kattintva is választható
+function orientationPickerSvg(selected) {
+  const lab = { N: [540, 165], E: [585, 480], S: [240, 630], W: [105, 345] };
+  return `<svg class="fp-pick" viewBox="0 0 680 660" role="group" aria-label="A ház alaprajza: kattints arra az oldalra, amerre az ablakaid néznek">
+    ${fpBase('p')}
+    ${ORI_ORDER.map(o => `<g class="fp-side ${selected === o ? 'sel' : ''}" data-pick="${o}" style="--c:var(--ori-${o})">
+      <path class="fp-hit" d="${FP_SIDES[o]}"/><path class="fp-band" d="${FP_SIDES[o]}"/>
+      <text x="${lab[o][0]}" y="${lab[o][1]}" text-anchor="middle"><tspan class="fp-name" x="${lab[o][0]}">${ORI[o].name}</tspan><tspan class="fp-street" x="${lab[o][0]}" dy="20">${esc(ORI[o].street)}</tspan></text></g>`).join('')}
+  </svg>`;
+}
+
 function compassSvg(byOri) {
   // A ház (Kartács u. 27) alaprajza a műholdkép alapján, valódi tájolással (észak felfelé).
   // Fekvések: Kartács utca felé = északi, Lehel utca felé = keleti,
@@ -561,19 +588,12 @@ function compassSvg(byOri) {
       <tspan class="t-val" x="${textPos[0]}" dy="24" style="fill:color-mix(in srgb, var(--lvl) 80%, var(--text))" >${s.delta == null ? '–' : fmtD(s.delta) + ' °C'}</tspan>
       <tspan class="t-n" x="${textPos[0]}" dy="17">${s.apts} lakás · ${s.rooms} szoba</tspan></text></g>`;
   };
-  const shape = '214.5,200.2 299.8,112.2 536.2,326.8 489.5,453.3 415.2,387.2 335.5,596.2 200.8,560.5 291.5,299.2';
   return `<svg viewBox="0 0 680 660" role="img" aria-label="A ház alaprajza felülnézetből, oldalanként az átlagos eltéréssel">
-    <defs><pattern id="win" width="18" height="18" patternUnits="userSpaceOnUse"><rect x="5" y="5" width="8" height="8" rx="2" fill="var(--border-strong)" opacity=".45"/></pattern>
-      <clipPath id="lclip"><polygon points="${shape}"/></clipPath></defs>
-    <polygon class="building" points="${shape}" stroke-linejoin="round"/>
-    <rect x="150" y="100" width="420" height="520" fill="url(#win)" clip-path="url(#lclip)"/>
-    <g transform="translate(60 60)"><circle r="22" fill="var(--bg-elev)" stroke="var(--border-strong)"/>
-      <path d="M0 -15 L6 4 L0 0 L-6 4 Z" fill="var(--hot2)"/><path d="M0 15 L6 -4 L0 0 L-6 -4 Z" fill="var(--text-3)"/>
-      <text y="-29" text-anchor="middle" style="font-size:12px;font-weight:800;fill:var(--text-3)">É</text></g>
-    ${side('N', 'M299.8,112.2 L536.2,326.8', [540, 150])}
-    ${side('E', 'M536.2,326.8 L489.5,453.3 L415.2,387.2 L335.5,596.2', [590, 470])}
-    ${side('S', 'M335.5,596.2 L200.8,560.5', [240, 612])}
-    ${side('W', 'M200.8,560.5 L291.5,299.2 L214.5,200.2 L299.8,112.2', [110, 330])}
+    ${fpBase('d')}
+    ${side('N', FP_SIDES.N, [540, 150])}
+    ${side('E', FP_SIDES.E, [590, 470])}
+    ${side('S', FP_SIDES.S, [240, 612])}
+    ${side('W', FP_SIDES.W, [110, 330])}
   </svg>
   <p class="muted small" style="text-align:center;margin-top:4px">A ház alaprajza felülnézetből, észak felfelé.</p>`;
 }
@@ -983,6 +1003,8 @@ function viewEdit() {
         <div class="field"><span class="label">Emelet és ajtó</span><div class="input readonly">${esc(aptDescr(state.me) || '–')}</div><span class="hint">A lakásszámból számolva.</span></div>
       </div>
       <div class="field"><span class="label">Fekvés – merre néznek az ablakaid? <span class="req">*</span></span>
+        <span class="hint">Kattints az alaprajzon arra az oldalra, amerre a lakásod ablakai néznek, vagy válassz lent.</span>
+        <div class="fp-pick-wrap">${orientationPickerSvg(draft.orientation)}</div>
         <div class="ori-picker" role="radiogroup">${ORI_ORDER.map(k => `<div class="ori-opt" style="--c:var(--ori-${k})">
           <input type="radio" name="ori" id="ori-${k}" value="${k}" ${draft.orientation === k ? 'checked' : ''}>
           <label for="ori-${k}"><span class="ori-arrow"><svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(${ORI[k].arrow}deg)"><path d="M12 3l6 9h-4v9h-4v-9H6z" fill="currentColor"/></svg></span>
@@ -1031,6 +1053,15 @@ function mountEdit(root) {
   const form = $('#edit-form', root);
   if (!form) return;
   const roomsEl = $('#rooms', form);
+  // fekvés: alaprajz és gombok szinkronban
+  const syncOri = o => {
+    draft.orientation = o;
+    $$('.fp-side', form).forEach(g => g.classList.toggle('sel', g.dataset.pick === o));
+  };
+  $$('[data-pick]', form).forEach(g => {
+    g.addEventListener('click', () => { const r = $(`#ori-${g.dataset.pick}`, form); r.checked = true; syncOri(r.value); });
+  });
+  $$('input[name="ori"]', form).forEach(r => r.addEventListener('change', () => syncOri(r.value)));
   const renderRooms = () => { roomsEl.innerHTML = draft.rooms.map(roomCardHtml).join(''); updateSummary(); };
   const updateDelta = i => {
     const r = draft.rooms[i], card = $(`.room-card[data-i="${i}"]`, roomsEl);
