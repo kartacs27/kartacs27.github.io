@@ -176,6 +176,19 @@ async function supabaseBackend() {
     async deleteMe() {
       return wrap(async () => { must(await sb.rpc('delete_my_account')); await sb.auth.signOut({ scope: 'local' }); });
     },
+    // Tippek, trükkök
+    async loadTips() {
+      return wrap(async () => {
+        const { data: sess } = await sb.auth.getSession();
+        const uid = sess.session?.user?.id || null;
+        const tips = must(await sb.from('tips').select('id,author_id,parent_id,author_name,body,stars,created_at').order('created_at'));
+        const mine = uid ? must(await sb.from('tip_stars').select('tip_id')).map(r => r.tip_id) : [];
+        return { tips, starred: mine, uid };
+      });
+    },
+    async addTip(body, parent) { return wrap(async () => must(await sb.rpc('add_tip', { p_body: body, p_parent: parent || null }))); },
+    async deleteTip(id) { return wrap(async () => { must(await sb.rpc('delete_tip', { p_id: id })); }); },
+    async toggleStar(id) { return wrap(async () => must(await sb.rpc('toggle_tip_star', { p_id: id }))); },
   };
 }
 
@@ -186,6 +199,17 @@ function seededRandom(seed) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
+function demoTips() {
+  const d = h => new Date(Date.now() - h * 3600e3).toISOString();
+  return [
+    { id: 't1', author_id: '302', parent_id: null, author_name: 'Kati', seedStars: 7, created_at: d(70), body: 'Éjszakára sem veszem lejjebb 2 foknál többel. Ha nagyon lehűl a lakás, reggel órákig tart, mire visszamelegszik, és közben a padló is hideg marad.' },
+    { id: 't2', author_id: '505', parent_id: null, author_name: 'Gábor', seedStars: 4, created_at: d(40), body: 'Szellőztetésnél inkább 5 percre nyitom ki teljesen az ablakot, mint hogy egész nap bukóban legyen. A bukóra nyitott ablak alatt a termosztát folyton fűtést kér.' },
+    { id: 't3', author_id: '104', parent_id: null, author_name: 'Éva', seedStars: 2, created_at: d(10), body: 'Ne tegyetek bútort vagy függönyt a termosztát elé, mert akkor rossz helyen mér.' },
+    { id: 'r1', author_id: '611', parent_id: 't1', author_name: 'Péter', seedStars: 3, created_at: d(60), body: 'Nálunk is ez vált be, 21 nappal, 19 éjjel.' },
+    { id: 'r2', author_id: '207', parent_id: 't2', author_name: 'Zsuzsa', seedStars: 1, created_at: d(30), body: 'Plusz egy: szellőztetés alatt érdemes a termosztátot lejjebb venni.' },
+  ];
+}
+
 function demoSeed() {
   const rnd = seededRandom(20261201);
   const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
@@ -270,7 +294,38 @@ function demoBackend() {
     async changePassword(pw) { await delay(); db.users[db.session].pw = pw; write(); },
     async deleteMe() {
       await delay(); const no = db.session;
-      delete db.users[no]; db.apts = db.apts.filter(a => a.apartment_no !== no); db.session = null; write();
+      delete db.users[no]; db.apts = db.apts.filter(a => a.apartment_no !== no);
+      db.tips = (db.tips || []).filter(t => t.author_id !== no);
+      db.session = null; write();
+    },
+    async loadTips() {
+      await delay();
+      if (!db.tips) { db.tips = demoTips(); db.stars = {}; write(); }
+      const ids = new Set(db.tips.map(t => t.id));
+      const tips = db.tips.filter(t => !t.parent_id || ids.has(t.parent_id))
+        .map(t => ({ ...t, stars: Object.values(db.stars || {}).filter(l => l.includes(t.id)).length + (t.seedStars || 0) }));
+      return { tips: structuredClone(tips), starred: (db.stars || {})[db.session] || [], uid: db.session };
+    },
+    async addTip(body, parent) {
+      await delay(); const no = db.session; if (!no) throw new Error('A hozzászóláshoz lépj be.');
+      body = String(body || '').trim();
+      if (body.length < 3) throw new Error('Írj legalább pár szót.');
+      const name = db.apts.find(a => a.apartment_no === no)?.first_name || db.users[no]?.first_name || 'Lakó';
+      db.tips.push({ id: 'd' + Date.now(), author_id: no, parent_id: parent || null, author_name: name, body, seedStars: 0, created_at: new Date().toISOString() });
+      write();
+    },
+    async deleteTip(id) {
+      await delay();
+      if (!db.tips.some(t => t.id === id && t.author_id === db.session)) throw new Error('Csak a saját hozzászólásodat törölheted.');
+      db.tips = db.tips.filter(t => t.id !== id && t.parent_id !== id);
+      write();
+    },
+    async toggleStar(id) {
+      await delay(); const no = db.session; if (!no) throw new Error('A csillagozáshoz lépj be.');
+      if (db.tips.find(t => t.id === id)?.author_id === no) throw new Error('A saját hozzászólásodat nem csillagozhatod.');
+      db.stars = db.stars || {}; const l = db.stars[no] = db.stars[no] || [];
+      const i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id);
+      write();
     },
   };
 }
@@ -280,6 +335,8 @@ function demoBackend() {
 // ---------------------------------------------------------------------
 const state = {
   api: null,
+  tips: null, // { tips, starred:Set, uid }
+  tipSort: 'top',
   apts: [],
   me: null, // bejelentkezett lakásszám
   loaded: false,
@@ -1106,6 +1163,101 @@ function viewRegister() {
       <div class="auth-links"><a href="#/belepes">Már regisztráltam – belépés</a></div>
     </form></div>`;
 }
+// ------------------------------ Tippek, trükkök ------------------------------
+const fmtAgo = iso => {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'most';
+  if (m < 60) return `${m} perce`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} órája`;
+  if (m < 60 * 24 * 7) return `${Math.round(m / 1440)} napja`;
+  return fmtDateTime(iso);
+};
+function tipBody(t) { return esc(t.body).replace(/\n/g, '<br>'); }
+function starBtn(t) {
+  const T = state.tips, mine = T.uid && t.author_id === T.uid, on = T.starred.has(t.id);
+  return `<button type="button" class="star-btn ${on ? 'on' : ''}" data-star="${t.id}" ${mine ? 'disabled title="A saját hozzászólásodat nem csillagozhatod"' : `aria-pressed="${on}" title="${on ? 'Csillag visszavonása' : 'Hasznos – csillagozom'}"`}>
+    <span class="st">${on ? '★' : '☆'}</span><b>${t.stars}</b></button>`;
+}
+function tipMeta(t) {
+  const mine = state.tips.uid && t.author_id === state.tips.uid;
+  return `<div class="tip-meta"><span class="tip-av">${esc((t.author_name || '?').slice(0, 1).toUpperCase())}</span><b>${esc(t.author_name)}</b>${mine ? '<span class="tag me">te</span>' : ''}
+    <span class="muted small">· ${fmtAgo(t.created_at)}</span>${mine ? `<button type="button" class="link-btn" data-deltip="${t.id}">Törlés</button>` : ''}</div>`;
+}
+function viewTips() {
+  const intro = `<div class="hero"><div><div class="eyebrow">Közösség</div><h1>💡 Tippek, trükkök</h1>
+    <p class="lead">Ki hogyan használja a fűtést? Oszd meg, mi vált be nálad, válaszolj mások tippjeire, és csillagozd, amit hasznosnak tartasz. A legtöbb csillagot kapott tippek kerülnek a lista elejére.</p></div></div>`;
+  if (!state.tips) return `<div class="stack fade-in">${intro}<div class="loading"><span class="spinner"></span> Betöltés…</div></div>`;
+  const T = state.tips;
+  const top = T.tips.filter(t => !t.parent_id);
+  const replies = id => T.tips.filter(t => t.parent_id === id).sort((a, b) => b.stars - a.stars || a.created_at.localeCompare(b.created_at));
+  const sorted = [...top].sort(state.tipSort === 'new'
+    ? (a, b) => b.created_at.localeCompare(a.created_at)
+    : (a, b) => b.stars - a.stars || b.created_at.localeCompare(a.created_at));
+  const form = state.me
+    ? `<form class="card tip-form" id="tip-form"><label for="tip-body"><b>Oszd meg a tipped</b> <span class="muted small">– mit csinálsz a fűtéssel, ami nálad beválik?</span></label>
+        <textarea class="input" id="tip-body" rows="3" maxlength="2000" placeholder="pl. Éjszakára csak 1–2 fokkal veszem lejjebb, mert…"></textarea>
+        <div class="tip-form-foot"><span class="muted small">A keresztneveddel jelenik meg (${esc(myApt()?.first_name || state.myName || 'Lakó')}).</span><button class="btn btn-primary" type="submit">Közzététel</button></div></form>`
+    : `<div class="card tip-login"><div><b>Neked is van bevált módszered?</b><p class="muted small">Tippet írni, válaszolni és csillagozni belépés után tudsz.</p></div>
+        <div class="toolbar"><a class="btn btn-primary" href="#/belepes">Belépés</a><a class="btn" href="#/regisztracio">Regisztráció</a></div></div>`;
+  const list = sorted.length ? sorted.map((t, i) => {
+    const rs = replies(t.id);
+    return `<article class="card tip ${i === 0 && state.tipSort === 'top' && t.stars > 0 ? 'tip-top' : ''}" id="tip-${t.id}">
+      <div class="tip-main"><div class="tip-content">${tipMeta(t)}<p class="tip-body">${tipBody(t)}</p></div>${starBtn(t)}</div>
+      ${rs.length ? `<div class="tip-replies">${rs.map(r => `<div class="tip-reply"><div class="tip-content">${tipMeta(r)}<p class="tip-body">${tipBody(r)}</p></div>${starBtn(r)}</div>`).join('')}</div>` : ''}
+      <div class="tip-actions">${state.me ? `<button type="button" class="link-btn" data-reply="${t.id}">↩︎ Válasz${rs.length ? ` (${rs.length})` : ''}</button>` : `<span class="muted small">${rs.length ? `${rs.length} válasz · ` : ''}Válaszolni belépés után tudsz.</span>`}</div>
+      <form class="reply-form" data-replyform="${t.id}" hidden><textarea class="input" rows="2" maxlength="2000" placeholder="Válaszod…"></textarea>
+        <div class="tip-form-foot"><button type="button" class="btn btn-sm btn-ghost" data-cancelreply>Mégse</button><button class="btn btn-sm btn-primary" type="submit">Válasz küldése</button></div></form>
+    </article>`;
+  }).join('') : `<div class="card empty"><div class="em-ico">💡</div><h2>Még nincs tipp</h2><p class="muted">Légy te az első, aki megoszt egy bevált fűtési szokást!</p></div>`;
+  return `<div class="stack fade-in">${intro}${form}
+    <div class="toolbar" style="justify-content:space-between"><div class="chips">
+      <button type="button" class="chip" data-tipsort="top" ${state.tipSort === 'top' ? 'aria-current="page"' : ''}>⭐ Legtöbb csillag</button>
+      <button type="button" class="chip" data-tipsort="new" ${state.tipSort === 'new' ? 'aria-current="page"' : ''}>🕒 Legújabb</button></div>
+      <span class="muted small">${top.length} tipp · ${T.tips.length - top.length} válasz</span></div>
+    <div class="stack tips">${list}</div></div>`;
+}
+async function loadTips(rerender) {
+  try {
+    const r = await state.api.loadTips();
+    state.tips = { tips: r.tips, starred: new Set(r.starred), uid: r.uid };
+  } catch (e) { toast(e.message, 'error'); state.tips = state.tips || { tips: [], starred: new Set(), uid: null }; }
+  if (rerender && location.hash === '#/tippek') { $('#app').innerHTML = viewTips(); mountTips($('#app')); }
+}
+function mountTips(root) {
+  const form = $('#tip-form', root);
+  if (form) form.onsubmit = async e => {
+    e.preventDefault(); const ta = $('#tip-body', form); const btn = $('button[type=submit]', form);
+    if (ta.value.trim().length < 3) { toast('Írj legalább pár szót.', 'error'); return; }
+    btn.disabled = true;
+    try { await state.api.addTip(ta.value); state.tipSort = 'new'; toast('Köszönjük a tippet!'); await loadTips(true); } catch (ex) { toast(ex.message, 'error'); btn.disabled = false; }
+  };
+  $$('[data-tipsort]', root).forEach(b => { b.onclick = () => { state.tipSort = b.dataset.tipsort; $('#app').innerHTML = viewTips(); mountTips($('#app')); }; });
+  $$('[data-star]', root).forEach(b => {
+    b.onclick = async () => {
+      if (!state.me) { toast('A csillagozáshoz lépj be.', 'error'); return; }
+      b.disabled = true;
+      try { await state.api.toggleStar(b.dataset.star); await loadTips(true); } catch (ex) { toast(ex.message, 'error'); b.disabled = false; }
+    };
+  });
+  $$('[data-reply]', root).forEach(b => {
+    b.onclick = () => { const f = $(`[data-replyform="${b.dataset.reply}"]`, root); f.hidden = !f.hidden; if (!f.hidden) $('textarea', f).focus(); };
+  });
+  $$('[data-replyform]', root).forEach(f => {
+    $('[data-cancelreply]', f).onclick = () => { f.hidden = true; };
+    f.onsubmit = async e => {
+      e.preventDefault(); const ta = $('textarea', f);
+      if (ta.value.trim().length < 3) { toast('Írj legalább pár szót.', 'error'); return; }
+      try { await state.api.addTip(ta.value, f.dataset.replyform); toast('Válasz elküldve.'); await loadTips(true); } catch (ex) { toast(ex.message, 'error'); }
+    };
+  });
+  $$('[data-deltip]', root).forEach(b => {
+    b.onclick = async () => {
+      if (!await confirmDialog('Hozzászólás törlése', 'Biztosan törlöd? A tipphez tartozó válaszok is törlődnek.', 'Törlés')) return;
+      try { await state.api.deleteTip(b.dataset.deltip); toast('Törölve.'); await loadTips(true); } catch (ex) { toast(ex.message, 'error'); }
+    };
+  });
+}
+
 function viewPrivacy() {
   const org = esc(CFG.organizer || 'a felmérés szervezője');
   return `<div class="stack fade-in"><div class="card prose">
@@ -1116,14 +1268,15 @@ function viewPrivacy() {
     <h2>Milyen adatokat gyűjtünk?</h2>
     <ul><li><b>lakásszám</b> (ebből az emelet), ez az azonosítód;</li><li><b>keresztnév</b>, amit megadsz (becenév is lehet);</li>
       <li><b>fekvés</b>, <b>szobaszám</b>, szobánként a <b>beállított</b> és a <b>mért hőmérséklet</b>, a <b>hőérzet</b> és a mérés időpontja;</li>
-      <li>a <b>jelszavad</b>, csak titkosított (hash-elt) formában. Ezt mi sem látjuk.</li></ul>
+      <li>a <b>jelszavad</b>, csak titkosított (hash-elt) formában. Ezt mi sem látjuk;</li>
+      <li>ha írsz a <b>Tippek, trükkök</b> oldalra: a tipped, válaszaid szövege, a keresztneveddel, és hogy mit csillagoztál.</li></ul>
     <p>E-mail-címet, telefonszámot, teljes nevet nem kérünk. A lakásszám és a keresztnév a házon belül azonosíthatóvá tehet, ezért kezeljük személyes adatként.</p>
     <h2>Mire használjuk?</h2>
     <p>Kizárólag arra, hogy kiderüljön, mely fekvésű, emeletű és méretű lakásokban tér el a tényleges hőmérséklet a beállítottól, és ezt az összesítést a lakóközösség elé tárjuk. Nem használjuk reklámra, nem adjuk el, nem adjuk át harmadik félnek, és nem kapcsoljuk össze más adatokkal. Fűtési díjak elszámolására vagy bárki elleni eljárásra sem használjuk.</p>
     <h2>Jogalap</h2>
     <p>A te önkéntes hozzájárulásod (GDPR 6. cikk (1) a)), amelyet a regisztrációkor adsz meg. A hozzájárulást bármikor visszavonhatod az adataid törlésével. A visszavonás nem érinti a korábbi kezelés jogszerűségét.</p>
     <h2>Ki látja?</h2>
-    <p>A dashboardot és a listákat bárki láthatja, aki ismeri az oldal linkjét (a link a lakóknak szól, keresőkben nem jelenik meg). Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév csak a fekvés szerinti lakáslistákban jelenik meg.</p>
+    <p>A dashboardot és a listákat bárki láthatja, aki ismeri az oldal linkjét (a link a lakóknak szól, keresőkben nem jelenik meg). Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév a fekvés szerinti lakáslistákban és a Tippek, trükkök oldalon a saját hozzászólásaid mellett jelenik meg. Azt, hogy ki mit csillagozott, más nem látja.</p>
     <h2>Hol tároljuk?</h2>
     <p>Az adatbázis a Supabase szolgáltatásnál, <b>az Európai Unióban (Írország)</b> található. Az oldalt a GitHub Pages szolgálja ki, amely az adatokat nem tárolja. Az oldal nem használ sütiket vagy követőkódot. A belépés a böngésződ helyi tárhelyén marad meg.</p>
     <h2>Meddig őrizzük?</h2>
@@ -1348,6 +1501,7 @@ function renderTabs(current) {
     ...ORI_ORDER.map(o => [`#/fekves/${ORI[o].slug}`, ORI[o].name, `<span class="dot" style="background:var(--ori-${o})"></span>`]),
     ['#/szobaszam', 'Szobaszám szerint', '🛏️'],
     ['#/lista', 'Lista', '📋'],
+    ['#/tippek', 'Tippek, trükkök', '💡'],
     ['#/sajat', 'Saját lakásom', '🏠'],
   ];
   $('#tabs').innerHTML = tabs.map(([h, l, ico]) => `<a class="tab" href="${h}" ${h === current ? 'aria-current="page"' : ''}>${ico}${l}</a>`).join('');
@@ -1372,6 +1526,7 @@ function route() {
   else if (h === '#/regisztracio') { if (state.me) { location.hash = '#/sajat'; return; } html = viewRegister(); tab = '#/sajat'; }
   else if (h === '#/elfelejtett') { html = viewForgot(); tab = '#/sajat'; }
   else if (h === '#/adatkezeles') { html = viewPrivacy(); tab = ''; }
+  else if (h === '#/tippek') { html = viewTips(); tab = h; loadTips(true); }
   else html = viewOverview();
   if (!html) return;
   renderTabs(tab);
@@ -1379,7 +1534,7 @@ function route() {
   window.scrollTo({ top: 0 });
 
   animateNumbers(app); animateBars(app);
-  mountEdit(app); mountAuth(app); mountAccountButtons(app);
+  mountEdit(app); mountAuth(app); mountAccountButtons(app); mountTips(app);
   $$('[data-share]', app).forEach(el => { el.onclick = openShare; });
   $$('[data-href]', app).forEach(el => {
     const go = () => { location.hash = el.dataset.href; };

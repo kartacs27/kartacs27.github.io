@@ -291,3 +291,110 @@ $$;
 
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- =====================================================================
+-- Tippek, trükkök: lakók tippjei, válaszok és csillagok
+-- Olvasni bárki tud; írni, válaszolni és csillagozni csak belépve.
+-- =====================================================================
+create table if not exists public.tips (
+  id          uuid primary key default gen_random_uuid(),
+  author_id   uuid not null references auth.users(id) on delete cascade,
+  parent_id   uuid references public.tips(id) on delete cascade,
+  author_name text not null,
+  body        text not null check (char_length(body) between 3 and 2000),
+  stars       integer not null default 0,
+  created_at  timestamptz not null default now()
+);
+create index if not exists tips_parent_idx on public.tips(parent_id);
+
+create table if not exists public.tip_stars (
+  tip_id     uuid not null references public.tips(id) on delete cascade,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (tip_id, user_id)
+);
+
+alter table public.tips enable row level security;
+alter table public.tip_stars enable row level security;
+
+drop policy if exists tips_read on public.tips;
+create policy tips_read on public.tips for select using (true);
+-- a csillagokból mindenki csak a sajátját látja (hogy tudja, mit csillagozott)
+drop policy if exists tip_stars_own on public.tip_stars;
+create policy tip_stars_own on public.tip_stars for select using (user_id = auth.uid());
+
+revoke all on public.tips, public.tip_stars from anon, authenticated;
+grant select (id, author_id, parent_id, author_name, body, stars, created_at) on public.tips to anon, authenticated;
+grant select (tip_id) on public.tip_stars to authenticated;
+
+-- új tipp vagy válasz
+create or replace function public.add_tip(p_body text, p_parent uuid default null)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_name text;
+  v_body text := trim(coalesce(p_body, ''));
+  v_id   uuid;
+begin
+  if v_uid is null then raise exception 'A hozzászóláshoz lépj be.'; end if;
+  if char_length(v_body) < 3 then raise exception 'Írj legalább pár szót.'; end if;
+  if char_length(v_body) > 2000 then raise exception 'Legfeljebb 2000 karakter lehet.'; end if;
+  if p_parent is not null and not exists (select 1 from public.tips where id = p_parent and parent_id is null) then
+    raise exception 'Ez a tipp már nem létezik.';
+  end if;
+  if (select count(*) from public.tips where author_id = v_uid and created_at > now() - interval '1 day') >= 30 then
+    raise exception 'Mára elérted a hozzászólások számának korlátját.';
+  end if;
+  select coalesce(nullif(trim(a.first_name), ''), nullif(trim(u.raw_user_meta_data ->> 'first_name'), ''), 'Lakó')
+    into v_name
+    from auth.users u left join public.apartments a on a.owner_id = u.id
+   where u.id = v_uid;
+  insert into public.tips (author_id, parent_id, author_name, body)
+  values (v_uid, p_parent, v_name, v_body) returning id into v_id;
+  return v_id;
+end $$;
+
+-- saját tipp / válasz törlése (a válaszaival együtt)
+create or replace function public.delete_tip(p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Nincs bejelentkezve.'; end if;
+  delete from public.tips where id = p_id and author_id = auth.uid();
+  if not found then raise exception 'Csak a saját hozzászólásodat törölheted.'; end if;
+end $$;
+
+-- csillag be/ki; visszaadja az új csillagszámot
+create or replace function public.toggle_tip_star(p_id uuid)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_n   integer;
+begin
+  if v_uid is null then raise exception 'A csillagozáshoz lépj be.'; end if;
+  if exists (select 1 from public.tips where id = p_id and author_id = v_uid) then
+    raise exception 'A saját hozzászólásodat nem csillagozhatod.';
+  end if;
+  if not exists (select 1 from public.tips where id = p_id) then raise exception 'Ez a tipp már nem létezik.'; end if;
+  if exists (select 1 from public.tip_stars where tip_id = p_id and user_id = v_uid) then
+    delete from public.tip_stars where tip_id = p_id and user_id = v_uid;
+  else
+    insert into public.tip_stars (tip_id, user_id) values (p_id, v_uid);
+  end if;
+  update public.tips set stars = (select count(*) from public.tip_stars where tip_id = p_id)
+   where id = p_id returning stars into v_n;
+  return v_n;
+end $$;
+
+revoke all on function public.add_tip(text, uuid), public.delete_tip(uuid), public.toggle_tip_star(uuid) from public, anon;
+grant execute on function public.add_tip(text, uuid), public.delete_tip(uuid), public.toggle_tip_star(uuid) to authenticated;
+
+-- fiók törlésekor a leadott csillagok is törlődnek: a számlálók frissítése
+create or replace function private.recount_stars_after_user_delete()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.tips set stars = stars - 1 where id = old.tip_id and stars > 0;
+  return old;
+end $$;
+drop trigger if exists tip_stars_recount on public.tip_stars;
+create trigger tip_stars_recount after delete on public.tip_stars
+  for each row execute function private.recount_stars_after_user_delete();

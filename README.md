@@ -33,5 +33,6 @@ python3 -m http.server 8000
   `update auth.users set encrypted_password = extensions.crypt('ujjelszo', extensions.gen_salt('bf', 10)) where email = public.apartment_email('3/12');`
 - **Saját adatok törlése:** a lakó a Saját lakásom → *Adataim törlése* gombbal maga törölheti (RPC: `delete_my_account`).
 - **Adatkezelési tájékoztató:** `#/adatkezeles`; a szervező és a megőrzési határidő a `config.js`-ben (`organizer`, `retention`).
+- **Tippek moderálása:** Supabase → Table Editor → `tips` → a sor törlése (a válaszai is törlődnek). A szerző a saját hozzászólását az oldalon törölheti.
 - **Jogosulatlan bejegyzés törlése:** Authentication → Users → a felhasználó törlése.
 - **Export:** Table Editor → `apartments` / `rooms` → Export to CSV.
