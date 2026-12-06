@@ -1195,7 +1195,7 @@ function viewTips() {
     : (a, b) => b.stars - a.stars || b.created_at.localeCompare(a.created_at));
   const form = state.me
     ? `<form class="card tip-form" id="tip-form"><label for="tip-body"><b>Oszd meg a tipped</b> <span class="muted small">– mit csinálsz a fűtéssel, ami nálad beválik?</span></label>
-        <textarea class="input" id="tip-body" rows="3" maxlength="2000" placeholder="pl. A termosztátot egész nap ugyanazon az értéken hagyom, és a radiátor elé nem teszek bútort, mert…"></textarea>
+        <textarea class="input" id="tip-body" rows="3" maxlength="2000"></textarea>
         <div class="tip-form-foot"><span class="muted small">A keresztneveddel jelenik meg (${esc(myApt()?.first_name || state.myName || 'Lakó')}).</span><button class="btn btn-primary" type="submit">Közzététel</button></div></form>`
     : `<div class="card tip-login"><div><b>Neked is van bevált módszered?</b><p class="muted small">Tippet írni, válaszolni és csillagozni belépés után tudsz.</p></div>
         <div class="toolbar"><a class="btn btn-primary" href="#/belepes">Belépés</a><a class="btn" href="#/regisztracio">Regisztráció</a></div></div>`;
