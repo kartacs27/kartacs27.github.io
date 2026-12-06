@@ -181,9 +181,10 @@ async function supabaseBackend() {
       return wrap(async () => {
         const { data: sess } = await sb.auth.getSession();
         const uid = sess.session?.user?.id || null;
-        const tips = must(await sb.from('tips').select('id,author_id,parent_id,author_name,body,stars,created_at').order('created_at'));
-        const mine = uid ? must(await sb.from('tip_stars').select('tip_id')).map(r => r.tip_id) : [];
-        return { tips, starred: mine, uid };
+        const tips = must(await sb.from('tips').select('id,parent_id,body,stars,created_at').order('created_at'));
+        const starred = uid ? must(await sb.from('tip_stars').select('tip_id')).map(r => r.tip_id) : [];
+        const own = new Set(uid ? (must(await sb.rpc('my_tip_ids')) || []).map(r => (typeof r === 'string' ? r : r.my_tip_ids)) : []);
+        return { tips: tips.map(t => ({ ...t, mine: own.has(t.id) })), starred, uid };
       });
     },
     async addTip(body, parent) { return wrap(async () => must(await sb.rpc('add_tip', { p_body: body, p_parent: parent || null }))); },
@@ -303,15 +304,15 @@ function demoBackend() {
       if (!db.tips) { db.tips = demoTips(); db.stars = {}; write(); }
       const ids = new Set(db.tips.map(t => t.id));
       const tips = db.tips.filter(t => !t.parent_id || ids.has(t.parent_id))
-        .map(t => ({ ...t, stars: Object.values(db.stars || {}).filter(l => l.includes(t.id)).length + (t.seedStars || 0) }));
+        .map(({ author_id, author_name, seedStars, ...t }) => ({ ...t, mine: !!db.session && author_id === db.session,
+          stars: Object.values(db.stars || {}).filter(l => l.includes(t.id)).length + (seedStars || 0) }));
       return { tips: structuredClone(tips), starred: (db.stars || {})[db.session] || [], uid: db.session };
     },
     async addTip(body, parent) {
       await delay(); const no = db.session; if (!no) throw new Error('A hozzászóláshoz lépj be.');
       body = String(body || '').trim();
       if (body.length < 3) throw new Error('Írj legalább pár szót.');
-      const name = db.apts.find(a => a.apartment_no === no)?.first_name || db.users[no]?.first_name || 'Lakó';
-      db.tips.push({ id: 'd' + Date.now(), author_id: no, parent_id: parent || null, author_name: name, body, seedStars: 0, created_at: new Date().toISOString() });
+      db.tips.push({ id: 'd' + Date.now(), author_id: no, parent_id: parent || null, body, seedStars: 0, created_at: new Date().toISOString() });
       write();
     },
     async deleteTip(id) {
@@ -1174,18 +1175,18 @@ const fmtAgo = iso => {
 };
 function tipBody(t) { return esc(t.body).replace(/\n/g, '<br>'); }
 function starBtn(t) {
-  const T = state.tips, mine = T.uid && t.author_id === T.uid, on = T.starred.has(t.id);
+  const T = state.tips, mine = t.mine, on = T.starred.has(t.id);
   return `<button type="button" class="star-btn ${on ? 'on' : ''}" data-star="${t.id}" ${mine ? 'disabled title="A saját hozzászólásodat nem csillagozhatod"' : `aria-pressed="${on}" title="${on ? 'Csillag visszavonása' : 'Hasznos – csillagozom'}"`}>
     <span class="st">${on ? '★' : '☆'}</span><b>${t.stars}</b></button>`;
 }
 function tipMeta(t) {
-  const mine = state.tips.uid && t.author_id === state.tips.uid;
-  return `<div class="tip-meta"><span class="tip-av">${esc((t.author_name || '?').slice(0, 1).toUpperCase())}</span><b>${esc(t.author_name)}</b>${mine ? '<span class="tag me">te</span>' : ''}
+  const mine = t.mine;
+  return `<div class="tip-meta"><span class="tip-av">🏠</span><b>${mine ? 'Te' : 'Egy lakó'}</b>
     <span class="muted small">· ${fmtAgo(t.created_at)}</span>${mine ? `<button type="button" class="link-btn" data-deltip="${t.id}">Törlés</button>` : ''}</div>`;
 }
 function viewTips() {
   const intro = `<div class="hero"><div><div class="eyebrow">Közösség</div><h1>💡 Tippek, trükkök</h1>
-    <p class="lead">Ki hogyan használja a fűtést? Oszd meg, mi vált be nálad, válaszolj mások tippjeire, és csillagozd, amit hasznosnak tartasz. A legtöbb csillagot kapott tippek kerülnek a lista elejére.</p></div></div>`;
+    <p class="lead">Ki hogyan használja a fűtést? Oszd meg, mi vált be nálad, válaszolj mások tippjeire, és csillagozd, amit hasznosnak tartasz. Minden hozzászólás névtelen. A legtöbb csillagot kapott tippek kerülnek a lista elejére.</p></div></div>`;
   if (!state.tips) return `<div class="stack fade-in">${intro}<div class="loading"><span class="spinner"></span> Betöltés…</div></div>`;
   const T = state.tips;
   const top = T.tips.filter(t => !t.parent_id);
@@ -1196,7 +1197,7 @@ function viewTips() {
   const form = state.me
     ? `<form class="card tip-form" id="tip-form"><label for="tip-body"><b>Oszd meg a tipped</b> <span class="muted small">– mit csinálsz a fűtéssel, ami nálad beválik?</span></label>
         <textarea class="input" id="tip-body" rows="3" maxlength="2000"></textarea>
-        <div class="tip-form-foot"><span class="muted small">A keresztneveddel jelenik meg (${esc(myApt()?.first_name || state.myName || 'Lakó')}).</span><button class="btn btn-primary" type="submit">Közzététel</button></div></form>`
+        <div class="tip-form-foot"><span class="muted small">🔒 Név nélkül jelenik meg – senki nem látja, ki írta.</span><button class="btn btn-primary" type="submit">Közzététel</button></div></form>`
     : `<div class="card tip-login"><div><b>Neked is van bevált módszered?</b><p class="muted small">Tippet írni, válaszolni és csillagozni belépés után tudsz.</p></div>
         <div class="toolbar"><a class="btn btn-primary" href="#/belepes">Belépés</a><a class="btn" href="#/regisztracio">Regisztráció</a></div></div>`;
   const list = sorted.length ? sorted.map((t, i) => {
@@ -1269,14 +1270,14 @@ function viewPrivacy() {
     <ul><li><b>lakásszám</b> (ebből az emelet), ez az azonosítód;</li><li><b>keresztnév</b>, amit megadsz (becenév is lehet);</li>
       <li><b>fekvés</b>, <b>szobaszám</b>, szobánként a <b>beállított</b> és a <b>mért hőmérséklet</b>, a <b>hőérzet</b> és a mérés időpontja;</li>
       <li>a <b>jelszavad</b>, csak titkosított (hash-elt) formában. Ezt mi sem látjuk;</li>
-      <li>ha írsz a <b>Tippek, trükkök</b> oldalra: a tipped, válaszaid szövege, a keresztneveddel, és hogy mit csillagoztál.</li></ul>
+      <li>ha írsz a <b>Tippek, trükkök</b> oldalra: a tipped, válaszaid szövege és hogy mit csillagoztál. Ezek névtelenül jelennek meg.</li></ul>
     <p>E-mail-címet, telefonszámot, teljes nevet nem kérünk. A lakásszám és a keresztnév a házon belül azonosíthatóvá tehet, ezért kezeljük személyes adatként.</p>
     <h2>Mire használjuk?</h2>
     <p>Kizárólag arra, hogy kiderüljön, mely fekvésű, emeletű és méretű lakásokban tér el a tényleges hőmérséklet a beállítottól, és ezt az összesítést a lakóközösség elé tárjuk. Nem használjuk reklámra, nem adjuk el, nem adjuk át harmadik félnek, és nem kapcsoljuk össze más adatokkal. Fűtési díjak elszámolására vagy bárki elleni eljárásra sem használjuk.</p>
     <h2>Jogalap</h2>
     <p>A te önkéntes hozzájárulásod (GDPR 6. cikk (1) a)), amelyet a regisztrációkor adsz meg. A hozzájárulást bármikor visszavonhatod az adataid törlésével. A visszavonás nem érinti a korábbi kezelés jogszerűségét.</p>
     <h2>Ki látja?</h2>
-    <p>A dashboardot és a listákat bárki láthatja, aki ismeri az oldal linkjét (a link a lakóknak szól, keresőkben nem jelenik meg). Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév a fekvés szerinti lakáslistákban és a Tippek, trükkök oldalon a saját hozzászólásaid mellett jelenik meg. Azt, hogy ki mit csillagozott, más nem látja.</p>
+    <p>A dashboardot és a listákat bárki láthatja, aki ismeri az oldal linkjét (a link a lakóknak szól, keresőkben nem jelenik meg). Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév csak a fekvés szerinti lakáslistákban jelenik meg. A Tippek, trükkök oldalon a hozzászólások névtelenek: sem a nevet, sem a lakásszámot nem mutatjuk, és azt sem, ki mit csillagozott.</p>
     <h2>Hol tároljuk?</h2>
     <p>Az adatbázis a Supabase szolgáltatásnál, <b>az Európai Unióban (Írország)</b> található. Az oldalt a GitHub Pages szolgálja ki, amely az adatokat nem tárolja. Az oldal nem használ sütiket vagy követőkódot. A belépés a böngésződ helyi tárhelyén marad meg.</p>
     <h2>Meddig őrizzük?</h2>

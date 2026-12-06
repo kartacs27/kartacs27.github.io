@@ -295,17 +295,19 @@ grant execute on function public.delete_my_account() to authenticated;
 -- =====================================================================
 -- Tippek, trükkök: lakók tippjei, válaszok és csillagok
 -- Olvasni bárki tud; írni, válaszolni és csillagozni csak belépve.
+-- A hozzászólások névtelenek: a szerző azonosítója nem olvasható, csak a szerző
+-- tudja meg (my_tip_ids), mely hozzászólások az övéi.
 -- =====================================================================
 create table if not exists public.tips (
   id          uuid primary key default gen_random_uuid(),
   author_id   uuid not null references auth.users(id) on delete cascade,
   parent_id   uuid references public.tips(id) on delete cascade,
-  author_name text not null,
   body        text not null check (char_length(body) between 3 and 2000),
   stars       integer not null default 0,
   created_at  timestamptz not null default now()
 );
 create index if not exists tips_parent_idx on public.tips(parent_id);
+alter table public.tips drop column if exists author_name;
 
 create table if not exists public.tip_stars (
   tip_id     uuid not null references public.tips(id) on delete cascade,
@@ -324,7 +326,7 @@ drop policy if exists tip_stars_own on public.tip_stars;
 create policy tip_stars_own on public.tip_stars for select using (user_id = auth.uid());
 
 revoke all on public.tips, public.tip_stars from anon, authenticated;
-grant select (id, author_id, parent_id, author_name, body, stars, created_at) on public.tips to anon, authenticated;
+grant select (id, parent_id, body, stars, created_at) on public.tips to anon, authenticated;
 grant select (tip_id) on public.tip_stars to authenticated;
 
 -- új tipp vagy válasz
@@ -332,7 +334,6 @@ create or replace function public.add_tip(p_body text, p_parent uuid default nul
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_uid  uuid := auth.uid();
-  v_name text;
   v_body text := trim(coalesce(p_body, ''));
   v_id   uuid;
 begin
@@ -345,12 +346,8 @@ begin
   if (select count(*) from public.tips where author_id = v_uid and created_at > now() - interval '1 day') >= 30 then
     raise exception 'Mára elérted a hozzászólások számának korlátját.';
   end if;
-  select coalesce(nullif(trim(a.first_name), ''), nullif(trim(u.raw_user_meta_data ->> 'first_name'), ''), 'Lakó')
-    into v_name
-    from auth.users u left join public.apartments a on a.owner_id = u.id
-   where u.id = v_uid;
-  insert into public.tips (author_id, parent_id, author_name, body)
-  values (v_uid, p_parent, v_name, v_body) returning id into v_id;
+  insert into public.tips (author_id, parent_id, body)
+  values (v_uid, p_parent, v_body) returning id into v_id;
   return v_id;
 end $$;
 
@@ -384,6 +381,14 @@ begin
    where id = p_id returning stars into v_n;
   return v_n;
 end $$;
+
+-- a bejelentkezett lakó saját hozzászólásai (hogy törölhesse őket)
+create or replace function public.my_tip_ids()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select id from public.tips where author_id = auth.uid();
+$$;
+revoke all on function public.my_tip_ids() from public, anon;
+grant execute on function public.my_tip_ids() to authenticated;
 
 revoke all on function public.add_tip(text, uuid), public.delete_tip(uuid), public.toggle_tip_star(uuid) from public, anon;
 grant execute on function public.add_tip(text, uuid), public.delete_tip(uuid), public.toggle_tip_star(uuid) to authenticated;

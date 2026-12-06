@@ -629,7 +629,7 @@ td.feelcell .feelbar { height: 20px; }
 .tip-main, .tip-reply { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
 .tip-content { min-width: 0; flex: 1; }
 .tip-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
-.tip-av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--accent), #e8763a); }
+.tip-av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; background: var(--bg-soft); }
 .tip-body { margin: 8px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
 .tip-replies { margin: 12px 0 0 14px; padding-left: 14px; border-left: 2px solid var(--border); display: grid; gap: 12px; }
 .tip-reply .tip-body { font-size: 14.5px; }
