@@ -410,8 +410,7 @@ function showRecoveryCode(code, then) {
 // Csak a regisztrációnál jelenik meg – javaslat, nem kötelező.
 const measureTip = () => `
   <div class="banner info"><span class="ico">💡</span><div><strong>Mielőtt mérsz:</strong>
-  <ul class="tip-list"><li>A termosztát legalább <b>2 napja ugyanarra az értékre</b> legyen beállítva.</li>
-  <li>Szuper lenne, ha mindenki a <b>reggeli órákban</b> mérne, amikor még nem süt be a nap – így jobban összehasonlíthatók a lakások.</li></ul></div></div>`;
+  <ul class="tip-list"><li>A termosztát legalább <b>2 napja ugyanarra az értékre</b> legyen beállítva.</li></ul></div></div>`;
 
 // A ház fotója (Kartács utcai oldal) – dekoratív fejléc.
 function photoHero(inner, small = false) {
@@ -1020,7 +1019,6 @@ function viewEdit() {
       <details class="small muted"><summary style="cursor:pointer;font-weight:700">Mérési útmutató</summary>
         <ul style="margin:8px 0 0;padding-left:18px">
           <li>A termosztát legalább 2 napja ugyanarra az értékre legyen beállítva.</li>
-          <li>Ha teheted, a reggeli órákban mérj, amikor még nem süt be a nap.</li>
           <li>Tényleges hőmérsékletnek a termosztát által mért (kijelzett) értéket vagy egy szobahőmérő értékét add meg.</li>
           <li>Ha szobahőmérőt használsz, ne tedd közvetlenül radiátor mellé vagy napra, és várj pár percet, mielőtt leolvasod.</li></ul></details>
     </div>

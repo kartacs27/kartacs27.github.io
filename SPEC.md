@@ -43,7 +43,7 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 - **Később:** belépés lakásszám + jelszóval, bármikor, bármelyik eszközről. A böngésző bejelentkezve tartja a lakót.
 - **Foglalt lakásszám:** ha valaki olyan lakásszámmal regisztrálna, ami már létezik, hibaüzenetet kap
   („Ez a lakás már regisztrált. Ha a tiéd, használd az »Elfelejtett jelszó« funkciót.”).
-- A regisztrációs oldalon egy rövid tipp: ha lehet, reggel mérj (napsütés nélkül). Ez csak javaslat, máshol nem jelenik meg, és nem korlátozza a rögzítést.
+- A regisztrációs és a rögzítő oldalon egy rövid tipp: a termosztát legalább 2 napja ugyanarra az értékre legyen beállítva.
 
 ### 4.2 Elfelejtett jelszó
 
