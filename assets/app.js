@@ -347,6 +347,7 @@ const myApt = () => state.apts.find(a => a.apartment_no === state.me) || null;
 const visibleApts = () => state.apts;
 
 async function reload() {
+  if (!state.me) { state.apts = []; state.tips = null; state.loadError = null; state.loaded = true; return; }
   try {
     state.apts = (await state.api.load()).map(normalizeApt);
     state.loadError = null;
@@ -924,6 +925,18 @@ function viewList(o) {
       <tbody>${body}</tbody></table></div>` : '<p class="muted">Nincs megjeleníthető lakás.</p>'}</div></div>`;
 }
 
+function viewGate() {
+  return `<div class="stack fade-in">
+    ${photoHero(`<div class="eyebrow">Fűtés-felmérés · Kartács u. 27.</div><h1>Hogyan fűt a ház?</h1>
+      <p class="lead">Lakóközösségi felmérés: szobánként rögzítjük a termosztáton beállított és a ténylegesen mért hőmérsékletet, valamint a hőérzetet. Az eredményeket a regisztrált lakók látják.</p>`)}
+    <div class="auth-wrap"><div class="card auth-card stack">
+      <div><h2>Az eredmények megtekintéséhez lépj be</h2>
+      <p class="muted">A dashboardok, a lakáslista és a Tippek, trükkök csak belépés után érhetők el. Regisztrálni a lakásszámoddal tudsz, ez kb. 1 perc.</p></div>
+      <a class="btn btn-primary btn-lg btn-block" href="#/belepes">Belépés</a>
+      <a class="btn btn-block" href="#/regisztracio">Első alkalom? Regisztráció</a>
+      <p class="muted small" style="text-align:center"><a href="#/adatkezeles">Adatkezelési tájékoztató</a></p></div></div></div>`;
+}
+
 function viewMine() {
   if (!state.me) {
     return `<div class="auth-wrap fade-in"><div class="card auth-card stack">
@@ -1163,7 +1176,7 @@ function mountEdit(root) {
 function viewLogin() {
   return `<div class="auth-wrap fade-in">${photoHero('', true)}
     <form class="card auth-card form-grid" id="login-form" novalidate>
-      <div><h1>Belépés</h1><p class="muted">A dashboard belépés nélkül is látható – belépni a saját adataid szerkesztéséhez kell.</p></div>
+      <div><h1>Belépés</h1><p class="muted">Lépj be a lakásszámoddal és a jelszavaddal az eredmények megtekintéséhez és a saját adataid szerkesztéséhez.</p></div>
       <div class="field"><label for="l-apt">Lakásszám</label><input class="input" id="l-apt" autocomplete="username" placeholder="pl. 504" inputmode="numeric" required></div>
       <div class="field"><label for="l-pw">Jelszó</label><input class="input" id="l-pw" type="password" autocomplete="current-password" required></div>
       <div class="error-text" id="l-err" role="alert"></div>
@@ -1187,7 +1200,7 @@ function viewRegister() {
         <li>Bármikor módosíthatod vagy <b>egy kattintással törölheted</b> az adataidat (Saját lakásom → Adataim törlése).</li>
         <li>A felmérés lezárása után az összes adat törlődik (${esc(CFG.retention || 'legkésőbb a fűtési szezon végén')}).</li></ul>
         <a href="#/adatkezeles" target="_blank">Teljes adatkezelési tájékoztató →</a></div>
-      <label class="check"><input type="checkbox" id="r-ok"><span>Elolvastam az <a href="#/adatkezeles" target="_blank">adatkezelési tájékoztatót</a>, és hozzájárulok, hogy a lakásszámom és a mért adataim – a fekvés szerinti listákban a keresztnevem is – a felmérés céljára tárolva legyenek, és láthatók legyenek mindenki számára, aki ismeri az oldal linkjét.</span></label>
+      <label class="check"><input type="checkbox" id="r-ok"><span>Elolvastam az <a href="#/adatkezeles" target="_blank">adatkezelési tájékoztatót</a>, és hozzájárulok, hogy a lakásszámom és a mért adataim – a fekvés szerinti listákban a keresztnevem is – a felmérés céljára tárolva legyenek, és a felmérésben regisztrált lakók számára láthatók legyenek.</span></label>
       <div class="error-text" id="r-err" role="alert"></div>
       <button class="btn btn-primary btn-lg btn-block" type="submit">Regisztráció</button>
       <div class="auth-links"><a href="#/belepes">Már regisztráltam – belépés</a></div>
@@ -1306,7 +1319,7 @@ function viewPrivacy() {
     <h2>Jogalap</h2>
     <p>A te önkéntes hozzájárulásod (GDPR 6. cikk (1) a)), amelyet a regisztrációkor adsz meg. A hozzájárulást bármikor visszavonhatod az adataid törlésével. A visszavonás nem érinti a korábbi kezelés jogszerűségét.</p>
     <h2>Ki látja?</h2>
-    <p>A dashboardot és a listákat bárki láthatja, aki ismeri az oldal linkjét (a link a lakóknak szól, keresőkben nem jelenik meg). Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév csak a fekvés szerinti lakáslistákban jelenik meg. A Tippek, trükkök oldalon a hozzászólások névtelenek: sem a nevet, sem a lakásszámot nem mutatjuk, és azt sem, ki mit csillagozott.</p>
+    <p>A dashboardot és a listákat csak a regisztrált, belépett lakók látják; belépés nélkül az oldalon csak a belépés, a regisztráció és ez a tájékoztató érhető el. Látható: lakásszám, emelet, fekvés, szobaszám, hőmérsékletek, hőérzet. A keresztnév csak a fekvés szerinti lakáslistákban jelenik meg. A Tippek, trükkök oldalon a hozzászólások névtelenek: sem a nevet, sem a lakásszámot nem mutatjuk, és azt sem, ki mit csillagozott.</p>
     <h2>Hol tároljuk?</h2>
     <p>Az adatbázis a Supabase szolgáltatásnál, <b>az Európai Unióban (Írország)</b> található. Az oldalt a GitHub Pages szolgálja ki, amely az adatokat nem tárolja. Az oldal nem használ sütiket vagy követőkódot. A belépés a böngésződ helyi tárhelyén marad meg.</p>
     <h2>Meddig őrizzük?</h2>
@@ -1367,7 +1380,7 @@ function mountAuth(root) {
     busy(reg, true, 'Regisztráció…');
     try {
       const code = await state.api.signUp(no, pw, firstName);
-      state.me = no; state.myName = firstName; renderAccount();
+      state.me = no; state.myName = firstName; renderAccount(); await reload();
       showRecoveryCode(code, () => { location.hash = '#/szerkesztes'; });
     } catch (ex) { err.textContent = ex.message; busy(reg, false, 'Regisztráció'); }
   });
@@ -1435,7 +1448,7 @@ function mountAccountButtons(root) {
 
 async function logout() {
   await state.api.signOut();
-  state.me = null; renderAccount();
+  state.me = null; renderAccount(); await reload();
   toast('Kiléptél.');
   location.hash = '#/';
   route();
@@ -1526,6 +1539,8 @@ function renderAccount() {
   $('#hdr-share').onclick = openShare;
 }
 function renderTabs(current) {
+  $('#tabs').hidden = !state.me;
+  if (!state.me) { $('#tabs').innerHTML = ''; return; }
   const tabs = [
     ['#/', 'Összesítő', ''],
     ...ORI_ORDER.map(o => [`#/fekves/${ORI[o].slug}`, ORI[o].name, `<span class="dot" style="background:var(--ori-${o})"></span>`]),
@@ -1542,6 +1557,12 @@ function route() {
   const h = location.hash || '#/';
   const app = $('#app');
   let html = '', tab = '#/';
+  const PUBLIC = ['#/belepes', '#/regisztracio', '#/elfelejtett', '#/adatkezeles'];
+  if (!state.me && !state.loadError && !PUBLIC.includes(h)) {
+    renderTabs(null); app.innerHTML = viewGate(); window.scrollTo({ top: 0 });
+    if (h !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
+    return;
+  }
   if (state.loadError && !['#/belepes', '#/regisztracio', '#/elfelejtett', '#/adatkezeles'].includes(h)) {
     html = `<div class="card empty"><div class="em-ico">⚠️</div><h2>Nem sikerült betölteni az adatokat</h2><p class="muted">${esc(state.loadError)}</p>
       <button class="btn btn-primary" onclick="location.reload()">Újrapróbálom</button></div>`;

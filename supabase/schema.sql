@@ -79,20 +79,23 @@ create table if not exists private.recovery_codes (
 alter table public.apartments enable row level security;
 alter table public.rooms      enable row level security;
 
+-- Az adatokat csak a regisztrált (belépett) lakók látják.
 drop policy if exists "apartments readable by everyone" on public.apartments;
-create policy "apartments readable by everyone" on public.apartments
-  for select to anon, authenticated using (true);
+drop policy if exists "apartments readable by residents" on public.apartments;
+create policy "apartments readable by residents" on public.apartments
+  for select to authenticated using (true);
 
 drop policy if exists "rooms readable by everyone" on public.rooms;
-create policy "rooms readable by everyone" on public.rooms
-  for select to anon, authenticated using (true);
+drop policy if exists "rooms readable by residents" on public.rooms;
+create policy "rooms readable by residents" on public.rooms
+  for select to authenticated using (true);
 
 revoke all on public.apartments, public.rooms from anon, authenticated;
 -- Az owner_id oszlop nem olvasható kliensről.
 grant select (id, apartment_no, first_name, orientation, floor, measured_at, created_at, updated_at)
-  on public.apartments to anon, authenticated;
+  on public.apartments to authenticated;
 grant select (id, apartment_id, position, label, set_temp, actual_temp, delta, feeling)
-  on public.rooms to anon, authenticated;
+  on public.rooms to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Helyreállító kód generálása (belső)
@@ -320,13 +323,13 @@ alter table public.tips enable row level security;
 alter table public.tip_stars enable row level security;
 
 drop policy if exists tips_read on public.tips;
-create policy tips_read on public.tips for select using (true);
+create policy tips_read on public.tips for select to authenticated using (true);
 -- a csillagokból mindenki csak a sajátját látja (hogy tudja, mit csillagozott)
 drop policy if exists tip_stars_own on public.tip_stars;
 create policy tip_stars_own on public.tip_stars for select using (user_id = auth.uid());
 
 revoke all on public.tips, public.tip_stars from anon, authenticated;
-grant select (id, parent_id, body, stars, created_at) on public.tips to anon, authenticated;
+grant select (id, parent_id, body, stars, created_at) on public.tips to authenticated;
 grant select (tip_id) on public.tip_stars to authenticated;
 
 -- új tipp vagy válasz

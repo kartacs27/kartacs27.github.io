@@ -27,7 +27,7 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 
 | Szerep | Mit tehet |
 |---|---|
-| **Látogató** (bárki a linkkel) | Belépés nélkül látja a dashboardokat. |
+| **Látogató** (bárki a linkkel) | Belépés nélkül csak a belépést, a regisztrációt és az adatkezelési tájékoztatót látja; a dashboardok, a lista és a Tippek csak belépés után érhetők el. |
 | **Lakó** | Regisztrál (lakásszám + jelszó), belép, felviszi és módosítja a saját adatait. |
 | **Adminisztrátor** (a szervező) | A Supabase felületén: elfelejtett jelszó visszaállítása, hibás vagy jogosulatlan bejegyzés törlése, adatexport. |
 
@@ -35,8 +35,8 @@ A cél egy **linken megosztható, igényes megjelenésű webalkalmazás**, ahol:
 
 ### 4.1 Hozzáférés, regisztráció és belépés
 
-- **A link mindig él, a dashboardok belépés nélkül is láthatók.** Bárki, aki megnyitja a linket, rögtön
-  látja az összesítőt és a fekvésenkénti dashboardokat.
+- **A dashboardok csak belépés után láthatók.** Belépés nélkül a nyitóoldal egy rövid bemutatkozás
+  Belépés és Regisztráció gombbal; a menüsor rejtve van.
 - **Szerkesztéshez kell belépni**, és mindenki csak a **saját** lakása adatait szerkesztheti.
 - **Első alkalommal (regisztráció):** lakásszám (csak számjegy, pl. 504) + **keresztnév** + jelszó (min. 6 karakter, kétszer kell begépelni).
   A lakásszám a felhasználói azonosító, egy lakásszámmal csak egyszer lehet regisztrálni.
@@ -78,7 +78,7 @@ E-mail-cím nélkül is működnie kell, ezért **helyreállító kóddal** oldj
 ### 4.4 Dashboardok
 
 Navigáció felül fülekkel: **Összesítő · Déli · Keleti · Nyugati · Északi · Szobaszám szerint · Lista · Saját lakásom**.
-A „Saját lakásom” fül belépés nélkül „Belépés / Regisztráció” gombként jelenik meg.
+Belépés nélkül minden dashboard-útvonal a nyitóoldalra (Belépés / Regisztráció) vezet.
 
 #### a) Összesítő dashboard
 
@@ -187,7 +187,7 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
 - Regisztrációtól a mentésig kevesebb mint 2 perc.
 - Kis terhelés (egy társasház, néhány tucat lakás), ingyenes szolgáltatások elegendők.
 - Az oldalt keresőmotorok ne indexeljék (`noindex`).
-- Mivel a dashboard belépés nélkül is látható, **a keresztnév és a lakásszám mindenki számára látszik, aki a linket ismeri**. Ezt a regisztrációnál jelezzük.
+- A dashboard csak belépés után látható (RLS: a táblák olvasása csak az `authenticated` szerepkörnek engedélyezett), így **a keresztnevet és a lakásszámot csak a regisztrált lakók látják**. Ezt a regisztrációnál jelezzük.
 - Rövid adatkezelési tájékoztató a belépő oldalon: milyen adatot gyűjtünk (lakásszám, keresztnév, hőmérsékletek), mire használjuk, ki látja, és hogyan lehet törölni.
 
 ## 8. Technikai megoldás
@@ -197,7 +197,7 @@ csoportfejléccel. Soronként: szobaszám, lakás, név, emelet, szobánként �
 | Felület | Statikus webalkalmazás (HTML + JS, diagramkönyvtár), **GitHub Pages**-en a `kartacs27/kartacs27.github.io` repóból: https://kartacs27.github.io/ |
 | Backend | **Supabase** (ingyenes csomag): Postgres adatbázis + Auth. |
 | Azonosítás | Supabase Auth e-mail + jelszó, ahol az „e-mail” a lakásszámból képzett technikai cím (pl. `lakas-3-12@futes.local`). A lakó ebből csak a lakásszámot látja. E-mail-megerősítés kikapcsolva. |
-| Jogosultság | Postgres sorszintű biztonság (RLS): **olvasás** mindenkinek (belépés nélkül is), **írás** csak a saját sorokra (`owner_id = auth.uid()`). |
+| Jogosultság | Postgres sorszintű biztonság (RLS): **olvasás** csak belépett lakóknak (`authenticated`), **írás** csak a saját sorokra (`owner_id = auth.uid()`). |
 | Jelszó-helyreállítás | Supabase Edge Function: ellenőrzi a lakásszám + helyreállító kód párost (a kódot csak hash-elve tároljuk), majd beállítja az új jelszót. |
 
 ### Adatmodell

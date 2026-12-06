@@ -661,3 +661,5 @@ button.chip { font: inherit; cursor: pointer; }
 .fp-side .fp-street { font-size: 15px; fill: var(--text-3); font-weight: 600; }
 .fp-side.sel .fp-name { opacity: 1; }
 .fp-side.sel .fp-street { fill: var(--text); }
+
+.tabs[hidden] { display: none; }
